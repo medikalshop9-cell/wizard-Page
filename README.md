@@ -2,7 +2,7 @@
 
 **Learning that goes wherever you go.**
 
-AfriLearn is an AI-powered learning assistant designed for primary school students aged 6–12 in Africa. Built around a large-parameter Qwen model, it is intended to run completely offline and provide curriculum-aligned practice questions, instant feedback, and progress tracking.
+AfriLearn is an AI-powered learning assistant designed for primary school students in Africa. Built around a large-parameter Qwen model, it is intended to run completely offline and provide curriculum-aligned practice questions, instant feedback, and progress tracking.
 
 The goal is to improve learning outcomes and reduce educational inequality by making learning support available without a continuous internet connection.
 
@@ -31,6 +31,24 @@ The equivalent npm scripts are `npm run dev`, `npm run build`, and `npm run prev
 
 Run JavaScript syntax checks with `npm.cmd run check`.
 
+## Deploy to Vercel
+
+`vercel.json` configures this as a static site with framework preset **Other**, build command **npm run build**, and output directory **dist**. No dependency installation is required. Vercel builds `dist/` from the committed source; do not commit `dist/` itself.
+
+The Vercel project's Root Directory must point to the repository folder containing `package.json`, `index.html`, and `vercel.json`. Do not select `public/` or `dist/` as the Root Directory.
+
+The current local Git history contains only `README.md`. The page files, scripts, assets, and installer must also be committed and pushed:
+
+```sh
+git add .
+git commit -m "Build AfriLearn website and configure Vercel"
+git push origin main
+```
+
+Then deploy the latest `main` commit in Vercel. A deployment of the README-only commit cannot contain the webpage. All referenced media is copied to `dist/assets/`, and the installer is copied to `dist/downloads/`. Vercel serves the installer with an attachment header configured in `vercel.json`.
+
+The build checks local resources before copying files and fails with the missing filename if an image, video, stylesheet, script, or installer was omitted.
+
 ## Current front page
 
 - A near-black display with warm white type and a soft lime accent.
@@ -38,9 +56,21 @@ Run JavaScript syntax checks with `npm.cmd run check`.
 - The other three videos behind later sections, each at **50% opacity**.
 - Both supplied JPGs displayed flat, without frames, shadows, rounded corners, or cropping.
 - Minimal informational copy, smooth anchor scrolling, and subtle scroll reveals.
-- Responsive navigation, keyboard focus states, and a global motion pause control.
+- Responsive navigation, keyboard focus states, and a background-motion pause control.
 - Reduced-motion support and videos that pause when off screen or when the tab is hidden.
+- A rotating wall of 120 explicitly fictional comment previews, with names, organisations, roles, and countries.
+- Previous/next controls and motion pause controls. Comment rotation also pauses on hover, keyboard focus, and when off screen.
+- Direct Windows installer downloads in the header, mobile menu, and closing section.
+- An Instagram social link in the footer: [@afri.learn](https://www.instagram.com/afri.learn?dmpr=NTdpNHRmNTNxZWlm).
 - Local assets and system fonts, with no external libraries, trackers, or font requests.
+
+## Comments and downloads
+
+`comments.js` contains 120 fictional design-preview comments from imagined teachers, students, education coordinators, developers, and community friends. They cover Ghana, the US, the UK, Canada, Nigeria, Kenya, and other countries. One visible section-level disclosure identifies the comments, names, organisations, and experiences as invented previews. The individual cards show the name, affiliation, and comment without repeated badges.
+
+The wall displays six comments on desktop, four on tablet, and two on mobile. It advances every eight seconds when visible and unpaused, using a gentle fade. Reduced-motion preferences disable automatic rotation by default. The wall's pause button controls only comments. The floating pause button controls background videos independently, so browsing or pausing comments does not stop a background video.
+
+The supplied installer is copied into `public/downloads/AfriLearn_Complete_Setup.exe` and included in `dist/downloads/` by the build. The local server serves it as an attachment; the site's download links point to this bundled file. The installer was copied without execution, and its SHA-256 was checked against the supplied source.
 
 ## Planned learning experience
 
@@ -65,7 +95,7 @@ A visual, welcoming front page with minimal text, clear navigation, and generous
 | See progress | Introduce progress tracking. | Flat, inline image or interface preview. |
 | Closing | Leave a clear invitation to take the next step. | Simple composition and a concise call to action. |
 
-The implemented page follows this direction with discovery, learning, offline access, purpose, and closing sections.
+The implemented page follows this direction with discovery, learning, offline access, purpose, illustrative voices, and download sections.
 
 ### Motion and interaction
 
@@ -114,12 +144,15 @@ afrilearn web/
 ├── index.html       # Page structure and informational content
 ├── styles.css       # Dark styling, responsive layouts, and transitions
 ├── app.js           # Navigation, scroll reveals, and video playback
+├── comments.js      # Clearly labelled fictional comment-preview content
 ├── package.json     # Development, build, preview, and syntax check commands
+├── vercel.json      # Static build output and installer download headers
 ├── scripts/
 │   ├── serve.mjs    # Local server with video byte-range support
 │   └── build.mjs    # Copies the production site into dist/
 ├── public/
-│   └── assets/       # Supplied images, videos, and other static media
+│   ├── assets/      # Supplied images, videos, and other static media
+│   └── downloads/   # Supplied Windows installer
 └── README.md        # Product overview and development instructions
 ```
 
