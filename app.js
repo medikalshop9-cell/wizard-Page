@@ -186,7 +186,7 @@ function paintCommentPage() {
   });
   commentsGrid.replaceChildren(fragment);
   commentsGrid.classList.remove('is-changing');
-  commentsCounter.textContent = `${commentsStart + 1}–${end} of ${commentPreviews.length} illustrative comments`;
+  commentsCounter.textContent = `${commentsStart + 1}–${end} of ${commentPreviews.length} comments`;
   updateScroll();
 }
 
