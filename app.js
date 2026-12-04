@@ -8,6 +8,8 @@ const mobileNav = document.querySelector('.mobile-nav');
 const motionButton = document.querySelector('.motion-control');
 const videos = [...document.querySelectorAll('[data-video]')];
 const visibleVideos = new Set();
+const blockedVideos = new Set();
+const pendingVideoPlays = new WeakSet();
 const commentsSection = document.querySelector('#voices');
 const commentsGrid = document.querySelector('#comments-grid');
 const commentsCounter = document.querySelector('#comments-counter');
@@ -116,6 +118,13 @@ if ('IntersectionObserver' in window) {
 }
 
 function prepareVideo(video) {
+  // Set the DOM properties as well as attributes before requesting iOS playback.
+  video.defaultMuted = true;
+  video.muted = true;
+  video.playsInline = true;
+  video.setAttribute('muted', '');
+  video.setAttribute('playsinline', '');
+  video.setAttribute('webkit-playsinline', '');
   const source = video.querySelector('source[data-src]');
   if (source) {
     source.src = source.dataset.src;
@@ -124,28 +133,47 @@ function prepareVideo(video) {
   }
 }
 
+function needsVideoGesture() {
+  return !motionPaused && [...visibleVideos].some(video => video.paused && blockedVideos.has(video));
+}
+
+function updateVideoControl() {
+  const needsGesture = needsVideoGesture();
+  motionButton.setAttribute('aria-pressed', String(motionPaused || needsGesture));
+  const label = needsGesture ? 'Play background videos' : motionPaused ? 'Play background motion' : 'Pause background motion';
+  motionButton.setAttribute('aria-label', label);
+  motionButton.title = label;
+}
+
 function updateVideo(video) {
   if (motionPaused || document.hidden || !visibleVideos.has(video)) {
     video.pause();
   } else {
     prepareVideo(video);
-    video.play().catch(() => {
-      // Autoplay can be unavailable on power-saving devices. The layout stays usable.
+    if (!video.paused || pendingVideoPlays.has(video)) return;
+    pendingVideoPlays.add(video);
+    video.play().then(() => {
+      blockedVideos.delete(video);
+      if (motionPaused || document.hidden || !visibleVideos.has(video)) video.pause();
+      updateVideoControl();
+    }).catch(error => {
+      if (error.name === 'NotAllowedError') blockedVideos.add(video);
+      updateVideoControl();
+    }).finally(() => {
+      pendingVideoPlays.delete(video);
     });
   }
+  updateVideoControl();
 }
 
 function updateMotion() {
   document.body.classList.toggle('motion-paused', motionPaused);
   document.documentElement.classList.toggle('motion-paused', motionPaused);
-  motionButton.setAttribute('aria-pressed', String(motionPaused));
-  const label = motionPaused ? 'Play background motion' : 'Pause background motion';
-  motionButton.setAttribute('aria-label', label);
-  motionButton.title = label;
   videos.forEach(video => {
     video.autoplay = !motionPaused;
     updateVideo(video);
   });
+  updateVideoControl();
 }
 
 function updateCommentsMotion() {
@@ -257,30 +285,70 @@ if ('IntersectionObserver' in window) {
   commentsVisible = true;
 }
 
+// Observe the section, whose size is stable on mobile, instead of the video layer.
+const videoSections = new Map(videos.map(video => [video.closest('section'), video]));
+
+function refreshVideoVisibility() {
+  videos.forEach(video => {
+    const bounds = video.closest('section').getBoundingClientRect();
+    if (bounds.top < window.innerHeight && bounds.bottom > 0 && bounds.width > 0) visibleVideos.add(video);
+    else visibleVideos.delete(video);
+    updateVideo(video);
+  });
+}
+
+videos.forEach(video => {
+  prepareVideo(video);
+  video.addEventListener('canplay', () => updateVideo(video));
+  video.addEventListener('playing', () => {
+    blockedVideos.delete(video);
+    updateVideoControl();
+  });
+  video.addEventListener('pause', () => {
+    if (!motionPaused && !document.hidden && visibleVideos.has(video)) blockedVideos.add(video);
+    updateVideoControl();
+  });
+});
+
+// Seed visibility before pausing anything, so initial autoplay is not cancelled.
+refreshVideoVisibility();
+
 if ('IntersectionObserver' in window) {
   const videoObserver = new IntersectionObserver(entries => {
     entries.forEach(entry => {
+      const video = videoSections.get(entry.target);
       if (entry.isIntersecting) {
-        visibleVideos.add(entry.target);
-        // Load the first frame as a still when the visitor prefers less motion.
-        prepareVideo(entry.target);
+        visibleVideos.add(video);
       } else {
-        visibleVideos.delete(entry.target);
+        visibleVideos.delete(video);
       }
-      updateVideo(entry.target);
+      updateVideo(video);
     });
   }, { threshold: 0.01 });
-  videos.forEach(video => videoObserver.observe(video));
+  videoSections.forEach((video, section) => videoObserver.observe(section));
 } else {
-  videos.forEach(video => visibleVideos.add(video));
+  window.addEventListener('scroll', refreshVideoVisibility, { passive: true });
 }
 
 function toggleMotion() {
-  motionPaused = !motionPaused;
+  motionPaused = needsVideoGesture() ? false : !motionPaused;
   userMotionChoice = motionPaused;
   updateMotion();
 }
 motionButton.addEventListener('click', toggleMotion);
+
+function retryVisibleVideos(event) {
+  if (motionPaused || document.hidden || motionButton.contains(event.target)) return;
+  visibleVideos.forEach(video => {
+    if (video.paused) updateVideo(video);
+  });
+}
+
+document.addEventListener('touchend', retryVisibleVideos, { passive: true });
+document.addEventListener('pointerup', retryVisibleVideos, { passive: true });
+document.addEventListener('keydown', retryVisibleVideos);
+window.addEventListener('resize', refreshVideoVisibility, { passive: true });
+window.addEventListener('orientationchange', refreshVideoVisibility, { passive: true });
 commentsMotionButton.addEventListener('click', () => {
   commentsPaused = !commentsPaused;
   userCommentsMotionChoice = commentsPaused;
@@ -303,7 +371,7 @@ window.addEventListener('pagehide', () => {
   if (commentsSwapTimer !== null) paintCommentPage();
 });
 window.addEventListener('pageshow', () => {
-  videos.forEach(updateVideo);
+  refreshVideoVisibility();
   scheduleCommentRotation();
 });
 updateMotion();

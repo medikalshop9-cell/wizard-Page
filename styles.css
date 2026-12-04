@@ -213,6 +213,13 @@ html.motion-paused { scroll-behavior: auto; }
 
 @media (max-width: 960px) {
   :root { --gutter: 30px; }
+  /* Keep mobile video surfaces above the section paint, with definite dimensions. */
+  .section-media { z-index: 0; }
+  .background-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .hero-shade, .media-shade, .offline-shade, .closing-shade { z-index: 1; }
+  .hero-content, .experience-content, .offline-content, .closing-content { position: relative; z-index: 2; }
+  .hero-bottom { z-index: 2; }
+  .offline-wordmark { z-index: 1; }
   .site-header, .site-header.is-scrolled { height: 80px; }
   .desktop-nav, .header-link { display: none; }
   .brand > span { font-size: 23px; }
