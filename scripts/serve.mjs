@@ -29,7 +29,8 @@ const valueOf = flag => args.includes(flag) ? args[args.indexOf(flag) + 1] : und
 const buildDirectory = valueOf('--dir');
 const root = buildDirectory ? path.resolve(projectRoot, buildDirectory) : projectRoot;
 const assetRoot = buildDirectory ? path.join(root, 'assets') : path.join(root, 'public', 'assets');
-const downloadRoot = buildDirectory ? path.join(root, 'downloads') : path.join(root, 'public', 'downloads');
+const vercelConfig = JSON.parse(await readFile(path.join(projectRoot, 'vercel.json'), 'utf8'));
+const redirects = new Map((vercelConfig.redirects || []).map(rule => [rule.source, rule]));
 const port = Number(valueOf('--port') ?? process.env.PORT ?? 5173);
 const mimeTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 const entryFiles = new Set(['/index.html', '/blog.html', '/discussion.html', '/styles.css', '/app.js', '/comments.js']);
@@ -48,15 +49,15 @@ const server = http.createServer(async (request, response) => {
       response.writeHead(405, { Allow: 'GET, HEAD' }).end();
       return;
     }
-    if (pathname === '/discussion' || pathname === '/discussion.html') {
-      response.writeHead(308, { Location: '/blog.html' }).end();
+    if (redirects.has(pathname)) {
+      const rule = redirects.get(pathname);
+      response.writeHead(rule.permanent ? 308 : 307, { Location: rule.destination }).end();
       return;
     }
     let filename;
     if (pathname === '/') filename = path.join(root, 'index.html');
     else if (pageRoutes.has(pathname)) filename = path.join(root, pageRoutes.get(pathname));
     else if (entryFiles.has(pathname)) filename = path.join(root, pathname.slice(1));
-    else if (pathname === '/downloads/AfriLearn_Complete_Setup.exe') filename = path.join(downloadRoot, 'AfriLearn_Complete_Setup.exe');
     else if (pathname.startsWith('/assets/')) {
       filename = path.resolve(assetRoot, pathname.slice('/assets/'.length));
       if (!filename.startsWith(`${assetRoot}${path.sep}`)) {
@@ -79,9 +80,6 @@ const server = http.createServer(async (request, response) => {
       'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',
     };
-    if (pathname === '/downloads/AfriLearn_Complete_Setup.exe') {
-      headers['Content-Disposition'] = 'attachment; filename="AfriLearn_Complete_Setup.exe"';
-    }
     let start = 0;
     let end = info.size - 1;
     let status = 200;

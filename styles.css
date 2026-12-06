@@ -74,6 +74,8 @@ h1 span { color: var(--lime); }
 .button { display: inline-flex; justify-content: center; align-items: center; gap: 30px; min-height: 56px; padding: 15px 25px; border-radius: 60px; font-size: 14px; font-weight: 600; transition: background .3s, transform .35s var(--ease), box-shadow .35s; }
 .button-lime { color: #1b2412; background: var(--lime); }
 .button-lime:hover { background: #e1f7a4; transform: translateY(-3px); box-shadow: 0 10px 30px rgb(0 0 0 / 13%); }
+.button-outline { color: var(--paper); border: 1px solid var(--lime); background: rgb(11 13 11 / 55%); }
+.button-outline:hover { background: #22291b; transform: translateY(-3px); }
 .button-spark { font-size: 25px; line-height: 1; transition: transform .65s var(--ease); }
 .button:hover .button-spark { transform: rotate(90deg); }
 .hero .button { margin-top: 33px; }
@@ -246,6 +248,9 @@ h2 { font-size: clamp(49px, 5.5vw, 88px); font-weight: 450; letter-spacing: -.06
 .closing .eyebrow { justify-content: center; }
 .closing h2 { font-size: clamp(72px, 8.7vw, 140px); margin-top: 26px; }
 .closing .button { margin-top: 42px; }
+.download-options { margin-top: 42px; display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; width: 100%; }
+.download-option { width: min(100%, 290px); min-width: 0; }
+.closing .download-option .button { margin-top: 0; width: 100%; }
 .download-note { margin-top: 16px; font-size: 13px; line-height: 1.6; color: #b9c1ac; }
 .closing-top-link { font-size: 13px; margin-top: 28px; color: var(--muted); transition: color .25s; }
 .closing-top-link:hover { color: var(--lime); }

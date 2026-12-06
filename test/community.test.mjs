@@ -190,6 +190,15 @@ test('publishing, comments, persistence, live notifications, and private configu
       assert.equal(redirect.status, 308);
       assert.equal(redirect.headers.get('location'), '/blog.html');
     }
+    for (const [filename, asset] of [
+      ['AfriLearn-Research-0.3.0-x64-setup.exe', 'AfriLearn-Research-0.3.0-x64-setup.exe'],
+      ['AfriLearn-Android.apk', 'AfriLearn-Android.apk'],
+      ['AfriLearn_Complete_Setup.exe', 'AfriLearn-Research-0.3.0-x64-setup.exe'],
+    ]) {
+      const download = await fetch(`${server.base}/downloads/${filename}`, { redirect: 'manual' });
+      assert.equal(download.status, 307);
+      assert.equal(download.headers.get('location'), `https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-downloads-2026-12-06/${asset}`);
+    }
     for (const route of ['/', '/blog.html']) {
       const html = await (await fetch(server.base + route)).text();
       assert.equal((html.match(/>Blog &amp; Discussion<\/a>/g) || []).length, 2);

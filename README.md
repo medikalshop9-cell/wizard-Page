@@ -101,7 +101,13 @@ The new `public/assets/download.jpg` and `public/assets/Education for All.jpg` p
 
 The hero uses `use this.mp4`. The learning, offline, and closing backgrounds retain `2 page.mp4`, `3 page.mp4`, and `5713471e5626bb14eac90dda032be856.mp4`, with supporting videos at 50% opacity. Reduced motion and independent background-video controls remain available.
 
-The existing download points to `public/downloads/AfriLearn_Complete_Setup.exe`. That file is the small setup launcher; the complete offline app and model require the full distribution archive discussed separately. The website does not contain the model weights.
+The download section offers the supplied **AfriLearn Research 0.3.0 Windows x64 installer** (30.4 MB) and **AfriLearn Android APK** (325.6 MB). The installers are hosted as public [GitHub release assets](https://github.com/medikalshop9-cell/wizard-Page/releases/tag/afrilearn-downloads-2026-12-06), keeping large binaries outside the website repository and Vercel build.
+
+- `/downloads/AfriLearn-Research-0.3.0-x64-setup.exe` redirects to the new Windows installer.
+- `/downloads/AfriLearn-Android.apk` redirects to the Android package.
+- The old `/downloads/AfriLearn_Complete_Setup.exe` address also redirects to the new Windows installer.
+
+The local preview uses the same download redirects as Vercel. The original files in Downloads are retained; installers are never executed by the website build. This update does not publish the separate, previously discussed full offline model archive.
 
 ## Build and verification
 

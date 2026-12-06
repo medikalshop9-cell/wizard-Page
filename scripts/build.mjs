@@ -6,6 +6,8 @@ import { assertPublicSafe } from './check-secrets.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.join(root, 'dist');
 const htmlFiles = ['index.html', 'blog.html', 'discussion.html'];
+const vercelConfig = JSON.parse(await readFile(path.join(root, 'vercel.json'), 'utf8'));
+const redirectSources = new Set((vercelConfig.redirects || []).map(rule => rule.source));
 const resources = new Set();
 for (const page of htmlFiles) {
   const html = await readFile(path.join(root, page), 'utf8');
@@ -15,6 +17,7 @@ for (const page of htmlFiles) {
   }
 }
 for (const resource of resources) {
+  if (redirectSources.has(resource)) continue;
   const filename = resource.startsWith('/assets/') || resource.startsWith('/downloads/')
     ? path.join(root, 'public', resource.slice(1))
     : path.join(root, resource.slice(1));
