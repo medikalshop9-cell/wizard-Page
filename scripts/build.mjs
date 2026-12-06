@@ -1,11 +1,19 @@
-import { cp, mkdir, readFile, stat } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assertPublicSafe } from './check-secrets.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.join(root, 'dist');
-const html = await readFile(path.join(root, 'index.html'), 'utf8');
-const resources = new Set([...html.matchAll(/(?:src|href)="(\/[^\"]+)"/g)].map(match => decodeURIComponent(match[1])));
+const htmlFiles = ['index.html', 'blog.html', 'discussion.html'];
+const resources = new Set();
+for (const page of htmlFiles) {
+  const html = await readFile(path.join(root, page), 'utf8');
+  for (const match of html.matchAll(/(?:src|href)="(\/[^"#]*)/g)) {
+    const resource = decodeURIComponent(match[1]);
+    if (resource && resource !== '/') resources.add(resource);
+  }
+}
 for (const resource of resources) {
   const filename = resource.startsWith('/assets/') || resource.startsWith('/downloads/')
     ? path.join(root, 'public', resource.slice(1))
@@ -17,8 +25,11 @@ for (const resource of resources) {
     throw new Error(`Missing or empty site resource: ${resource}. Include this file in the Git commit before deploying.`);
   }
 }
+await assertPublicSafe();
+if (path.dirname(output) !== root || path.basename(output) !== 'dist') throw new Error('Invalid build output directory.');
+await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-for (const file of ['index.html', 'styles.css', 'app.js', 'comments.js']) {
+for (const file of ['index.html', 'blog.html', 'discussion.html', 'styles.css', 'app.js', 'comments.js']) {
   await cp(path.join(root, file), path.join(output, file));
 }
 await cp(path.join(root, 'public'), output, { recursive: true });

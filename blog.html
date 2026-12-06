@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b0d0b" />
+    <meta name="description" content="AfriLearn Blog — updates, classroom notes, and educator discussions." />
+    <title>Blog — AfriLearn</title>
+    <link rel="icon" type="image/png" href="/assets/logo-mark.png" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="scroll-progress" aria-hidden="true"></div>
+
+    <header class="site-header" id="site-header">
+      <a class="brand" href="/" aria-label="AfriLearn home">
+        <img src="/assets/logo-mark.png" alt="" width="44" height="44" fetchpriority="high" />
+        <span>Afri<span class="brand-light">Learn</span></span>
+      </a>
+      <nav class="desktop-nav" aria-label="Main navigation">
+        <a href="/#discover">Discover</a>
+        <a href="/#learning">The experience</a>
+        <a href="/#purpose">Our purpose</a>
+        <a href="/#voices">Voices</a>
+        <a class="is-active" href="/blog.html" aria-current="page">Blog &amp; Discussion</a>
+      </nav>
+      <a class="header-link" href="/downloads/AfriLearn_Complete_Setup.exe" download>Download for Windows<span class="small-spark" aria-hidden="true">✳</span></a>
+      <button class="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="mobile-nav">
+        <span></span><span></span>
+      </button>
+      <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" inert>
+        <a href="/#discover">Discover</a>
+        <a href="/#learning">The experience</a>
+        <a href="/#offline">Learning, unplugged</a>
+        <a href="/#purpose">Our purpose</a>
+        <a href="/#voices">Voices</a>
+        <a class="is-active" href="/blog.html" aria-current="page">Blog &amp; Discussion</a>
+        <a href="/downloads/AfriLearn_Complete_Setup.exe" download>Download for Windows</a>
+        <span>Big possibilities. Small beginnings.</span>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="subpage-hero section-space" aria-labelledby="blog-title">
+        <div class="page-width">
+          <div class="subpage-header-row">
+            <div>
+              <p class="eyebrow"><span class="tiny-spark" aria-hidden="true">✳</span> Updates &amp; field notes</p>
+              <h1 class="subpage-title" id="blog-title">AfriLearn <span>Blog.</span></h1>
+              <p class="body-copy subpage-intro">Read updates from AfriLearn and drop comments on any article.</p>
+            </div>
+            <a class="text-link subpage-jump" href="/blog.html#discussion">Join the discussion<span class="link-line" aria-hidden="true"></span></a>
+          </div>
+
+          <div class="blog-pictures">
+            <figure class="flat-picture">
+              <img src="/assets/download.jpg" alt="A person beside a colourful puzzle map of Africa" width="736" height="981" loading="lazy" decoding="async" />
+              <figcaption>Rooted in Africa.</figcaption>
+            </figure>
+            <figure class="flat-picture">
+              <img src="/assets/Education%20for%20All.jpg" alt="A learner wearing an Education for all shirt and carrying books" width="291" height="502" loading="lazy" decoding="async" />
+              <figcaption>Education for all.</figcaption>
+            </figure>
+          </div>
+
+          <details class="publish-panel" id="blog-publish-panel">
+            <summary class="publish-summary">Write a blog post</summary>
+            <form class="discussion-form publish-form" id="blog-form" novalidate>
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="blog-post-title">Post title</label>
+                  <input id="blog-post-title" name="title" type="text" maxlength="160" required placeholder="Headline" />
+                </div>
+                <div class="form-field">
+                  <label for="blog-post-author">Author</label>
+                  <input id="blog-post-author" name="author" type="text" maxlength="80" required placeholder="Your name" />
+                </div>
+              </div>
+              <div class="form-field">
+                <label for="blog-post-summary">Short summary (optional)</label>
+                <input id="blog-post-summary" name="summary" type="text" maxlength="300" placeholder="One-sentence overview" />
+              </div>
+              <div class="form-field">
+                <label for="blog-post-content">Article content</label>
+                <textarea id="blog-post-content" name="content" rows="7" maxlength="20000" required placeholder="Write the post content..."></textarea>
+              </div>
+              <div class="form-field" id="blog-admin-field">
+                <label for="blog-admin-key">Admin key</label>
+                <input id="blog-admin-key" name="adminKey" type="password" autocomplete="current-password" placeholder="Enter BLOG_ADMIN_KEY" />
+              </div>
+              <div class="form-actions">
+                <button class="button button-lime" type="submit">Publish post <span class="button-spark" aria-hidden="true">✳</span></button>
+              </div>
+              <p class="form-status" id="blog-form-status" role="status" aria-live="polite"></p>
+            </form>
+          </details>
+
+          <p class="form-status" id="blog-load-status" role="status" aria-live="polite"></p>
+          <div class="blog-container" id="blog-container"></div>
+
+          <section class="blog-comments-section" id="discussion" aria-labelledby="community-heading">
+            <h2 class="panel-title" id="community-heading">Community discussion.</h2>
+          <div class="discussion-layout">
+            <form class="discussion-form" id="discussion-form" novalidate>
+              <div class="form-field">
+                <label for="comment-name">Name</label>
+                <input id="comment-name" name="name" type="text" maxlength="80" required placeholder="Your name" autocomplete="name" />
+              </div>
+              <div class="form-field">
+                <label for="comment-role">Role or school (optional)</label>
+                <input id="comment-role" name="role" type="text" maxlength="100" placeholder="e.g. Teacher, School Name" />
+              </div>
+              <div class="form-field">
+                <label for="comment-topic">Topic (optional)</label>
+                <input id="comment-topic" name="topic" type="text" maxlength="120" placeholder="e.g. Primary 1–6 grouping, Offline setup" />
+              </div>
+              <div class="form-field">
+                <label for="comment-body">Comment</label>
+                <textarea id="comment-body" name="comment" rows="5" maxlength="2000" required placeholder="Share your comment..."></textarea>
+              </div>
+              <div class="honeypot-field" aria-hidden="true">
+                <label for="comment-website">Website</label>
+                <input id="comment-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+              </div>
+              <div class="form-actions">
+                <button class="button button-lime" type="submit">Post comment <span class="button-spark" aria-hidden="true">✳</span></button>
+              </div>
+              <p class="form-status" id="discussion-status" role="status" aria-live="polite"></p>
+            </form>
+
+            <div class="discussion-thread" aria-labelledby="thread-heading">
+              <div class="thread-header">
+                <h2 id="thread-heading">Comments</h2>
+                <span class="thread-count" id="discussion-count">Loading...</span>
+              </div>
+              <div class="discussion-list" id="discussion-list">
+                <p class="discussion-empty">Loading comments...</p>
+              </div>
+            </div>
+          </div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="page-width footer-main">
+        <a class="brand footer-brand" href="/" aria-label="AfriLearn home"><img src="/assets/logo-mark.png" alt="" width="40" height="40" loading="lazy" /><span>Afri<span class="brand-light">Learn</span></span></a>
+        <p>Rooted in Africa. Open to possibility.</p>
+        <div class="footer-social"><span>Our socials</span><a href="https://www.instagram.com/afri.learn?dmpr=NTdpNHRmNTNxZWlm" target="_blank" rel="noopener noreferrer">Instagram · @afri.learn</a></div>
+      </div>
+      <div class="page-width footer-bottom"><span>© 2026 AfriLearn</span><span>Little steps. Limitless futures.</span></div>
+    </footer>
+  </body>
+</html>

@@ -1,9 +1,19 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "",
+  "installCommand": "npm install",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/live.js": { "maxDuration": 60 }
+  },
+  "rewrites": [
+    { "source": "/blog", "destination": "/blog.html" }
+  ],
+  "redirects": [
+    { "source": "/discussion", "destination": "/blog.html", "permanent": true },
+    { "source": "/discussion.html", "destination": "/blog.html", "permanent": true }
+  ],
   "headers": [
     {
       "source": "/downloads/AfriLearn_Complete_Setup.exe",

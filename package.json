@@ -4,11 +4,19 @@
   "private": true,
   "description": "The AfriLearn front page — learning without limits.",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "node scripts/serve.mjs",
     "build": "node scripts/build.mjs",
     "preview": "node scripts/serve.mjs --dir dist",
-    "check": "node --check app.js && node --check comments.js && node --check scripts/serve.mjs && node --check scripts/build.mjs"
+    "test": "node --test",
+    "seed:community": "node scripts/seed-community.mjs",
+    "setup:vercel": "node scripts/setup-vercel.mjs",
+    "check": "node --check app.js && node --check comments.js && node --check api/_credentials.mjs && node --check api/health.js && node --check api/_seed.mjs && node --check api/_store.mjs && node --check api/blogs.js && node --check api/discussions.js && node --check api/live.js && node --check scripts/setup-vercel.mjs && node --check scripts/seed-community.mjs && node --check scripts/serve.mjs && node --check scripts/build.mjs && node scripts/check-secrets.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1"
   }
 }

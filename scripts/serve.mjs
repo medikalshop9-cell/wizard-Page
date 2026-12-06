@@ -1,10 +1,29 @@
 import http from 'node:http';
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import blogsHandler from '../api/blogs.js';
+import discussionsHandler from '../api/discussions.js';
+import liveHandler from '../api/live.js';
+import healthHandler from '../api/health.js';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+try {
+  const envText = await readFile(path.join(projectRoot, '.env'), 'utf8');
+  for (const line of envText.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq <= 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    const rawValue = trimmed.slice(eq + 1).trim();
+    const value = rawValue.replace(/^(['"])(.*)\1$/, '$2');
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+} catch {}
+
 const args = process.argv.slice(2);
 const valueOf = flag => args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
 const buildDirectory = valueOf('--dir');
@@ -13,17 +32,29 @@ const assetRoot = buildDirectory ? path.join(root, 'assets') : path.join(root, '
 const downloadRoot = buildDirectory ? path.join(root, 'downloads') : path.join(root, 'public', 'downloads');
 const port = Number(valueOf('--port') ?? process.env.PORT ?? 5173);
 const mimeTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
-const entryFiles = new Set(['/index.html', '/styles.css', '/app.js', '/comments.js']);
+const entryFiles = new Set(['/index.html', '/blog.html', '/discussion.html', '/styles.css', '/app.js', '/comments.js']);
+const pageRoutes = new Map([['/blog', 'blog.html']]);
+const apiRoutes = new Map([['/api/blogs', blogsHandler], ['/api/discussions', discussionsHandler], ['/api/live', liveHandler], ['/api/health', healthHandler]]);
 
 const server = http.createServer(async (request, response) => {
   try {
+    const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    const apiHandler = apiRoutes.get(pathname);
+    if (apiHandler) {
+      await apiHandler(request, response);
+      return;
+    }
     if (!['GET', 'HEAD'].includes(request.method)) {
       response.writeHead(405, { Allow: 'GET, HEAD' }).end();
       return;
     }
-    const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    if (pathname === '/discussion' || pathname === '/discussion.html') {
+      response.writeHead(308, { Location: '/blog.html' }).end();
+      return;
+    }
     let filename;
     if (pathname === '/') filename = path.join(root, 'index.html');
+    else if (pageRoutes.has(pathname)) filename = path.join(root, pageRoutes.get(pathname));
     else if (entryFiles.has(pathname)) filename = path.join(root, pathname.slice(1));
     else if (pathname === '/downloads/AfriLearn_Complete_Setup.exe') filename = path.join(downloadRoot, 'AfriLearn_Complete_Setup.exe');
     else if (pathname.startsWith('/assets/')) {
@@ -92,6 +123,6 @@ server.on('error', error => {
   process.exitCode = 1;
 });
 server.listen(port, '127.0.0.1', () => {
-  console.log(`AfriLearn is ready at http://localhost:${port}`);
+  console.log(`AfriLearn is ready at http://localhost:${server.address().port}`);
   console.log('Press Ctrl+C to stop.');
 });

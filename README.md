@@ -1,164 +1,118 @@
 # AfriLearn
 
-**Learning that goes wherever you go.**
+AfriLearn is an AI-powered learning assistant for primary school students in Africa. The product is designed around offline, curriculum-aligned practice, instant feedback, and progress tracking with a Qwen model.
 
-AfriLearn is an AI-powered learning assistant designed for primary school students in Africa. Built around a large-parameter Qwen model, it is intended to run completely offline and provide curriculum-aligned practice questions, instant feedback, and progress tracking.
-
-The goal is to improve learning outcomes and reduce educational inequality by making learning support available without a continuous internet connection.
-
-## Project status
-
-The informational front page is implemented in HTML, CSS, and JavaScript. The learning assistant, Qwen integration, and offline inference are future development milestones.
+This repository contains the dark informational website, a combined Blog & Discussion page, live Voices, and the Firebase-backed community API. Voices and Blog & Discussion share the same saved comments. The website's community features use the internet; they are separate from the offline learning assistant.
 
 ## Run locally
 
-Requires Node.js 20 or later. No dependency installation is needed.
+Requires Node.js 20 or later.
 
-```sh
-node scripts/serve.mjs
-```
+1. Install dependencies with `npm install` (`npm.cmd install` in Windows PowerShell).
+2. Use `.env.example` as the configuration reference. Keep the downloaded Firebase Admin JSON outside the repository, and point `FIREBASE_SERVICE_ACCOUNT_PATH` in the ignored `.env` file to it.
+3. Set a separate, random `BLOG_ADMIN_KEY`. Local private configuration has already been prepared without printing the key.
+4. Run `npm.cmd run seed:community` once to migrate the four existing educator voices and their Blog article. This is idempotent and does not duplicate or overwrite existing records.
+5. Run `npm.cmd run dev` and open http://localhost:5173.
 
-Open **http://localhost:5173**. Stop the server with `Ctrl+C`.
+The blog publishing form's **Admin key** is the value of `BLOG_ADMIN_KEY` in your private `.env`. Never enter the Firebase service-account JSON or private key into that form.
 
-To create and preview the production output:
+## Firebase and live updates
 
-```sh
-node scripts/build.mjs
-node scripts/serve.mjs --dir dist
-```
+The existing Blog page now includes the general discussion form and feed. A single **Blog & Discussion** navigation item opens it. Individual articles keep their own linked comment threads. The old `/discussion` and `/discussion.html` addresses redirect to `/blog.html` for compatibility.
 
-The equivalent npm scripts are `npm run dev`, `npm run build`, and `npm run preview`. In Windows PowerShell, use `npm.cmd` if script execution policy prevents running `npm`.
+The homepage **Voices** cards load the same comment data as the Blog discussion, including comments posted on individual articles. Both views receive the same live notifications. Firebase Admin runs only on the server. No Firebase SDK configuration, service-account credential, or publishing secret is included in the browser bundle.
 
-Run JavaScript syntax checks with `npm.cmd run check`.
+The initial migration reuses Joyce, Mrs Adeolu, Gloria and Lola's existing homepage content. It creates one Blog article, **Voices from educators**, and links those four comments to it, so the existing content is counted by the backend. It does not import the old generated comment-preview dataset. A migration marker prevents duplicates and prevents deliberately deleted content from being recreated on future runs.
+
+- Blog posts are stored in `blog_posts`.
+- Comments are stored in `discussion_comments`; a comment can belong to a blog post or the general discussion.
+- Each write atomically updates a revision document at `community_meta/live`.
+- `/api/live` watches this revision with a Firestore snapshot listener and sends change notifications to open pages using Server-Sent Events.
+- The browser reloads the relevant data without rebuilding unchanged comment forms, clearing drafts, or changing the page layout.
+- Streams reconnect automatically, stop in hidden tabs, and resume when visible. A 15-second fallback refresh is used when streaming is unavailable.
+- The live stream renews after 45 seconds; Vercel's function limit for that endpoint is configured to 60 seconds.
+
+Create the default Cloud Firestore database in the Firebase project. Production-mode client rules can remain closed: all database access goes through the authenticated server, so no public Firestore rules are required.
+
+Without Firebase credentials, local development uses ignored `data/community.json`. Vercel does not silently fall back to filesystem storage: missing cloud configuration returns an unavailable response.
 
 ## Deploy to Vercel
 
-`vercel.json` configures this as a static site with framework preset **Other**, build command **npm run build**, and output directory **dist**. No dependency installation is required. Vercel builds `dist/` from the committed source; do not commit `dist/` itself.
+Commit the source, `api/`, `scripts/`, `public/`, `package-lock.json`, and `vercel.json`. Keep `.env`, private JSON keys, and `dist/` out of Git.
 
-The Vercel project's Root Directory must point to the repository folder containing `package.json`, `index.html`, and `vercel.json`. Do not select `public/` or `dist/` as the Root Directory.
+The easiest setup is to import one private environment file. It has already been generated locally at `secrets/vercel.env`. To regenerate it after changing the service-account file or publishing key, run:
 
-The current local Git history contains only `README.md`. The page files, scripts, assets, and installer must also be committed and pushed:
-
-```sh
-git add .
-git commit -m "Build AfriLearn website and configure Vercel"
-git push origin main
+```powershell
+npm.cmd run setup:vercel
 ```
 
-Then deploy the latest `main` commit in Vercel. A deployment of the README-only commit cannot contain the webpage. All referenced media is copied to `dist/assets/`, and the installer is copied to `dist/downloads/`. Vercel serves the installer with an attachment header configured in `vercel.json`.
+This reads the credential from the existing private local configuration, validates the private key, and writes two single-line values. It does not print secrets. If the key is stored elsewhere, use `npm.cmd run setup:vercel -- --key "C:/path/to/firebase-adminsdk.json"`.
 
-The build checks local resources before copying files and fails with the missing filename if an image, video, stylesheet, script, or installer was omitted.
+1. Open the Vercel project, then **Settings → Environment Variables → Import .env**.
+2. Select `secrets/vercel.env`. Select the generated `.env` file, not the downloaded Firebase JSON.
+3. Apply it to **Production** and any **Preview** environment that needs this backend. Mark the values as **Secret**.
+4. Save and redeploy the latest source commit.
+5. Open `/api/health` on the new deployment. A working setup returns HTTP 200 with `ok: true`, `storage: "firebase"`, and `publishingConfigured: true`.
 
-## Current front page
+The generated file contains:
 
-- A near-black display with warm white type and a soft lime accent.
-- The supplied logo and full-screen `use this.mp4` opening background.
-- The other three videos behind later sections, each at **50% opacity**.
-- Both supplied JPGs displayed flat, without frames, shadows, rounded corners, or cropping.
-- Minimal informational copy, smooth anchor scrolling, and subtle scroll reveals.
-- Responsive navigation, keyboard focus states, and a background-motion pause control.
-- Reduced-motion support and videos that pause when off screen or when the tab is hidden.
-- A rotating wall of 120 explicitly fictional comment previews, with names, organisations, roles, and countries.
-- Previous/next controls and motion pause controls. Comment rotation also pauses on hover, keyboard focus, and when off screen.
-- Direct Windows installer downloads in the header, mobile menu, and closing section.
-- An Instagram social link in the footer: [@afri.learn](https://www.instagram.com/afri.learn?dmpr=NTdpNHRmNTNxZWlm).
-- Local assets and system fonts, with no external libraries, trackers, or font requests.
-
-## Comments and downloads
-
-`comments.js` contains 120 fictional design-preview comments from imagined teachers, students, education coordinators, developers, and community friends. They cover Ghana, the US, the UK, Canada, Nigeria, Kenya, and other countries. One visible section-level disclosure identifies the comments, names, organisations, and experiences as invented previews. The individual cards show the name, affiliation, and comment without repeated badges.
-
-The wall displays six comments on desktop, four on tablet, and two on mobile. It advances every eight seconds when visible and unpaused, using a gentle fade. Reduced-motion preferences disable automatic rotation by default. The wall's pause button controls only comments. The floating pause button controls background videos independently, so browsing or pausing comments does not stop a background video.
-
-The supplied installer is copied into `public/downloads/AfriLearn_Complete_Setup.exe` and included in `dist/downloads/` by the build. The local server serves it as an attachment; the site's download links point to this bundled file. The installer was copied without execution, and its SHA-256 was checked against the supplied source.
-
-## Planned learning experience
-
-- **Curriculum-aligned practice:** questions suited to a student's level and the selected local curriculum.
-- **Instant feedback:** clear, age-appropriate explanations that help students learn from mistakes.
-- **Progress tracking:** a simple view of completed practice and learning progress.
-- **Offline access:** learning, feedback, and saved progress available locally after installation and content setup.
-
-The specific Qwen model, supported devices, subjects, languages, and curricula will be defined as development progresses. Device requirements and offline performance must be validated before launch.
-
-## Website front-page direction
-
-A visual, welcoming front page with minimal text, clear navigation, and generous space. Images and video will carry much of the story, supported by short headings and purposeful calls to action.
-
-### Proposed sections
-
-| Section | Purpose | Visual direction |
-| --- | --- | --- |
-| Hero | Introduce AfriLearn with one short statement and a clear next step. | Full-width background image or video. |
-| Learning experience | Show practice questions and instant feedback. | Flat, inline pictures or interface previews. |
-| Learn offline | Explain access without a continuous connection. | Background media with a short text overlay. |
-| See progress | Introduce progress tracking. | Flat, inline image or interface preview. |
-| Closing | Leave a clear invitation to take the next step. | Simple composition and a concise call to action. |
-
-The implemented page follows this direction with discovery, learning, offline access, purpose, illustrative voices, and download sections.
-
-### Motion and interaction
-
-- Smooth scrolling between page sections.
-- Subtle fade and slide transitions as content enters view.
-- Gentle hover and focus effects on interactive elements.
-- Respect reduced-motion preferences and keep navigation usable without animation.
-- Keep content readable and available if animations or media fail to load.
-
-### Images and video
-
-Media is stored in `public/assets/`. The supplied original files are preserved. `logo-mark.png` is a small, trimmed derivative of `logo.png` used for the navigation, footer, and favicon.
-
-| Asset | Placement |
+| Variable | Private value |
 | --- | --- |
-| `use this.mp4` | Hero background |
-| `2 page.mp4` | Learning experience background, 50% opacity |
-| `3 page.mp4` | Offline section background, 50% opacity |
-| `5713471e5626bb14eac90dda032be856.mp4` | Closing background, 50% opacity |
-| `displayed on web.jpg` | Flat discovery picture |
-| `🤖 AI Meets Humanity _ The Future of Machine Learning Technology.jpg` | Flat purpose picture |
+| `FIREBASE_SERVICE_ACCOUNT_BASE64` | The validated Firebase Admin credential encoded as one line. |
+| `BLOG_ADMIN_KEY` | Your separate publishing secret from the local private `.env`. |
 
-- Use muted background video with a visible pause control when it autoplays.
-- Provide image fallbacks, readable overlays, and descriptive alternative text for meaningful images.
-- Compress media, use responsive image sizes, and defer loading media below the first screen.
-- Keep essential text and controls separate from background media.
-- Bundle essential assets locally wherever offline access is required.
+Base64 is encoding, not encryption: `secrets/vercel.env` remains a private credential file. The entire `secrets/` directory is excluded from Git and Vercel source uploads. Only import it into Vercel's private Environment Variables settings.
 
-### Layout and accessibility
+The generated BASE64 setting takes precedence over an older, failed `FIREBASE_SERVICE_ACCOUNT_JSON` setting. You may remove that obsolete setting after importing. Existing raw JSON, separate project/email/private-key variables, and local file configuration remain supported. The Windows-only `FIREBASE_SERVICE_ACCOUNT_PATH` must not be used as a path on Vercel.
 
-- Responsive layouts for mobile, tablet, and desktop.
-- Short, readable copy and clear visual hierarchy.
-- Accessible contrast, visible keyboard focus, and large touch targets.
-- A consistent visual system using system fonts and a restrained dark palette.
+Keep the Root Directory at the repository folder containing `package.json` and `vercel.json`. The configuration selects framework **Other**, installs dependencies, runs `npm run build`, serves static output from `dist/`, and deploys the server functions from `api/`. Server-side environment variables are not part of the static frontend.
 
-## Offline scope
+## Private credential protection
 
-The front page introduces AfriLearn. The offline learning assistant is a separate implementation milestone that requires local model inference, curriculum content, and local progress storage. A marketing page alone does not deliver the offline learning experience.
+- The original service-account JSON stays outside the workspace.
+- The generated Vercel import file stays in the ignored `secrets/` directory and is never copied into `dist/`.
+- `.gitignore` excludes environment files, Admin SDK JSON files, private key files, and private credential directories.
+- `.vercelignore` also excludes these from CLI source uploads.
+- `npm run check` scans Git candidates and public assets for private credential material without printing secret values.
+- The build rejects private files in `public/` and recreates `dist/` so stale files cannot be carried into a deployment.
+- API responses never return service-account credentials or the publishing key.
 
-Children's learning data should remain local by default. Any future sharing or synchronization features will need a clear purpose and appropriate consent.
+## API
 
-## Repository structure
+| Endpoint | Methods | Purpose |
+| --- | --- | --- |
+| `/api/blogs` | GET | List posts, or retrieve a post using `?slug=...`. |
+| `/api/blogs` | POST, DELETE | Publish or remove a post using the `x-admin-key` header. |
+| `/api/discussions` | GET | List comments, optionally filtered by `?postId=...`. |
+| `/api/discussions` | POST | Submit a validated comment. |
+| `/api/live` | GET | Stream community change notifications. |
+| `/api/health` | GET | Check database access and publishing configuration without returning credential values. |
 
-```text
-afrilearn web/
-├── index.html       # Page structure and informational content
-├── styles.css       # Dark styling, responsive layouts, and transitions
-├── app.js           # Navigation, scroll reveals, and video playback
-├── comments.js      # Clearly labelled fictional comment-preview content
-├── package.json     # Development, build, preview, and syntax check commands
-├── vercel.json      # Static build output and installer download headers
-├── scripts/
-│   ├── serve.mjs    # Local server with video byte-range support
-│   └── build.mjs    # Copies the production site into dist/
-├── public/
-│   ├── assets/      # Supplied images, videos, and other static media
-│   └── downloads/   # Supplied Windows installer
-└── README.md        # Product overview and development instructions
-```
+Blog writes require the publishing secret. Anonymous comments have field validation, body-size limits, a honeypot, and a basic per-process submission limit. User-generated text is rendered as text, not HTML.
 
-## Development roadmap
+## Media and downloads
 
-1. Refine the front page as the visual direction evolves.
-2. Define supported devices, curricula, languages, and the Qwen model.
-3. Implement and validate the offline learning assistant.
+The existing structure, typography, navigation, forms, and background videos are retained. The homepage keeps its original flat pictures:
+
+- `public/assets/displayed on web.jpg`: discovery section.
+- `public/assets/🤖 AI Meets Humanity _ The Future of Machine Learning Technology.jpg`: purpose section.
+
+The new `public/assets/download.jpg` and `public/assets/Education for All.jpg` pictures are displayed flat on the combined Blog & Discussion page.
+
+The hero uses `use this.mp4`. The learning, offline, and closing backgrounds retain `2 page.mp4`, `3 page.mp4`, and `5713471e5626bb14eac90dda032be856.mp4`, with supporting videos at 50% opacity. Reduced motion and independent background-video controls remain available.
+
+The existing download points to `public/downloads/AfriLearn_Complete_Setup.exe`. That file is the small setup launcher; the complete offline app and model require the full distribution archive discussed separately. The website does not contain the model weights.
+
+## Build and verification
+
+`npm.cmd run check` checks JavaScript and private-file exclusion.
+
+`npm.cmd test` tests publishing authorization, comments, links, persistence after restart, two-client live notifications, and private endpoint protection using an isolated local store.
+
+For a real Firebase integration test, set `AFRILEARN_TEST_FIREBASE=1` before running the tests. It uses unique `qa_...` collection names and removes only its own temporary documents; it does not publish test content to the real blog or discussion.
+
+Also set `AFRILEARN_TEST_BASE64=1` to test using only the generated Vercel credential value, with the local key path disabled. This includes a real database health check and verifies compatibility with an older failed JSON setting.
+
+`npm.cmd run build` creates the deployment output. `npm.cmd run preview` serves that output locally with the API available.
+
 # wizard-Page

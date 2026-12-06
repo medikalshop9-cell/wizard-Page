@@ -1,0 +1,11 @@
+.env
+.env.*
+**/*.env
+**/*firebase-adminsdk*.json
+**/*serviceAccount*.json
+**/*.pem
+**/*.key
+secrets/
+credentials/
+data/
+.git/
