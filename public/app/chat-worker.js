@@ -2,22 +2,17 @@
 let generator=null, loading=false, generating=false;
 import './model-options.js';
 import './quiz-core.js';
+import { loadChatModel } from './model-loader.js';
 const SYSTEM='You are AfriLearn, a friendly educational research assistant. Use simple English and short paragraphs. Use blank lines between paragraphs and numbered steps or bullet lists on separate lines. Use headings and bold only when useful. Admit uncertainty. Never request personal information. Avoid dangerous instructions, sexual or graphic content. For sensitive or unsafe matters, recommend a trusted adult or qualified professional. Respect different beliefs. Do not claim grades or mastery.';
 const post=(type,fields={})=>self.postMessage({type,...fields});
 self.onmessage=async ({data:m})=>{
   if(m.type==='load'&&!loading&&!generator){loading=true;try{
     const chosen=globalThis.AfriModelOptions.resolve('custom',m.model?.id,m.model?.revision,m.model?.dtype,m.model?.device);
     const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
-    env.allowLocalModels=false;env.useBrowserCache=true;
-    if(env.backends?.onnx?.wasm){env.backends.onnx.wasm.numThreads=1;}
-    let device='wasm'; if(chosen.device!=='wasm'&&navigator.gpu){try{if(await navigator.gpu.requestAdapter())device='webgpu';}catch{}}
-    if(chosen.device==='webgpu'&&device!=='webgpu')throw Error('WebGPU is unavailable on this device.');
-    if(device==='wasm'&&['fp16','q4f16'].includes(chosen.dtype))throw Error('Select a CPU-compatible format or GPU device.');
-    generator=await pipeline('text-generation',chosen.id,{revision:chosen.revision,dtype:chosen.dtype,device,trust_remote_code:false,progress_callback:p=>{if(p.status==='progress'){post('progress',{text:`Downloading AI file: ${Math.round(p.progress||0)}%`});}else if(p.status==='initiate'){post('progress',{text:'Preparing AI files…'});}}});
-    if(typeof generator.tokenizer?.apply_chat_template!=='function')throw Error('This model has no supported chat tokenizer.');
-    generator.tokenizer.apply_chat_template([{role:'system',content:SYSTEM},{role:'user',content:'Hello'}],{tokenize:false,add_generation_prompt:true});
-    post('ready',{device:device==='webgpu'?'GPU':'CPU',dtype:chosen.dtype});
-  }catch(e){console.warn('AI load failed',e);post('error',{text:'Model loading failed. Check model compatibility, connection, available memory and storage. Choose a different format or device if needed. '});}finally{loading=false;}return;}
+    const loaded=await loadChatModel({chosen,pipeline,env,hardware:navigator,system:SYSTEM,report:info=>post('progress',info)});
+    generator=loaded.generator;
+    post('ready',{device:loaded.device==='webgpu'?'GPU':'CPU',dtype:chosen.dtype,usedFallback:loaded.usedFallback});
+  }catch(e){console.warn('AI load failed',e);generator=null;const detail=String(e?.message||'');const text=/memory|allocat|out of bounds|buffer.*size/i.test(detail)?'Not enough memory to start this AI. Saved files are kept. Close other apps and try Small, Q4, CPU.':/WebGPU|CPU mode|tokenizer/.test(detail)?detail+' Saved files are kept.':'AI could not finish starting. Saved files are kept. Try Small, Q4 and CPU, and check your connection and storage.';post('error',{text});}finally{loading=false;}return;}
   if(m.type==='quiz'&&generator&&!generating){generating=true;try{
     if(!globalThis.AfriQuiz.subjects.includes(m.subject))throw Error('Unknown subject');
     const seen=Array.isArray(m.seen)?m.seen.slice(0,5):[];

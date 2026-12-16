@@ -109,7 +109,7 @@ The download section offers the supplied **AfriLearn Lite 0.5.0 Windows x64 inst
 
 The local preview uses the same download redirects as Vercel. The original files in Downloads are retained; installers are never executed by the website build. This update does not publish the separate, previously discussed full offline model archive.
 
-The complete contents of the supplied `AFRILEARN_FIREBASE_PILOT/web` folder are preserved in `public/app/`, including all 19 files and their relative paths. The build copies them to `dist/app/`, and the HTTPS deployment serves them at `/app/`. The `/app` address redirects to `/app/` so relative assets, the manifest, and the service worker resolve within that directory. The service worker has its default `/app/` scope and cannot control the marketing homepage.
+All 19 files from the supplied `AFRILEARN_FIREBASE_PILOT/web` folder were imported into `public/app/` with their relative paths. Account and model-loading fixes update these files and add `model-loader.js`. The build copies them to `dist/app/`, and the HTTPS deployment serves them at `/app/`. The `/app` address redirects to `/app/` so relative assets, the manifest, and the service worker resolve within that directory. The service worker has its default `/app/` scope and cannot control the marketing homepage.
 
 On iPhone or iPad, open `/app/` in Safari and use **Share → Add to Home Screen**. The supplied application's features, account settings, and notices are preserved. Physical iPhone installation and model execution require device testing; publishing these files does not establish device compatibility.
 
@@ -126,3 +126,9 @@ Also set `AFRILEARN_TEST_BASE64=1` to test using only the generated Vercel crede
 `npm.cmd run build` creates the deployment output. `npm.cmd run preview` serves that output locally with the API available.
 
 # wizard-Page
+
+## Web app accounts and model loading
+
+The live domain `afrilearn-sigma.vercel.app` is authorized in Firebase Authentication. New passwords require at least 12 characters; the form explains validation errors, account creation, and email verification separately. Users can resend verification or request a password reset. Verification is still required before entering a signed-in session, and account passwords are never stored by the app.
+
+The app remembers only the selected AI settings in localStorage. On the next guest or signed-in session, it restores the selected model using the existing Transformers.js file cache. Download completion is followed by initialization and a one-token inference check before Send is enabled. Automatic GPU loading falls back to CPU if GPU initialization fails; iPhone/iPad automatic mode uses CPU. Loading can be cancelled without deleting saved model files. Browser cache eviction or unavailable storage can still require downloading files again.
