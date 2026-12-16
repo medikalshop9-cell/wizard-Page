@@ -33,6 +33,7 @@ export async function loadChatModel({ chosen, pipeline, env, hardware, report, s
       generator = await pipeline('text-generation', chosen.id, {
         revision: chosen.revision, dtype: chosen.dtype, device: target,
         local_files_only: cachedOnly,
+        ...(cachedOnly ? { session_options: { enableCpuMemArena: false, enableMemPattern: false, executionMode: 'sequential' } } : {}),
         trust_remote_code: false, progress_callback: progress,
       });
       if (typeof generator.tokenizer?.apply_chat_template !== 'function') throw new Error('This model has no supported chat tokenizer.');

@@ -1,8 +1,10 @@
 import './model-options.js';
-import { inspectPhoneFiles, PHONE_BYTES } from './model-files.js';
+import { PHONE_BYTES } from './model-files.js';
+import { inspectOfflinePackage, prepareOffline } from './offline.js';
 
 export function setupChat({ window, document, navigator = {}, Worker = window.Worker,
-  inspectFiles = () => inspectPhoneFiles(window.caches),
+  inspectFiles = () => inspectOfflinePackage(window.caches),
+  saveOffline = () => prepareOffline({ serviceWorker: navigator.serviceWorker, cacheStorage: window.caches }),
   now = () => Date.now(),
   timers = { setInterval: (fn, ms) => window.setInterval(fn, ms), clearInterval: id => window.clearInterval(id) } }) {
   const $ = id => document.getElementById(id), options = globalThis.AfriModelOptions;
@@ -10,7 +12,7 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
   const preferenceKey = 'afrilearn-ai-preference-v1';
   let saved = null;
   try { saved = JSON.parse(window.localStorage?.getItem(preferenceKey) || 'null'); } catch {}
-  let phase = 'checking', detail = '', downloaded = false, storageAvailable = true, percent = 0, savedBytes = 0;
+  let phase = 'checking', detail = '', downloaded = false, offlineReady = false, storageAvailable = true, percent = 0, savedBytes = 0;
   let worker = null, downloader = null, runId = 0, ready = false, generating = false;
   let timer = null, activity = 0, queued = null, pending = null, partial = null, partialText = '';
   let history = [], threads = [], current = null, entered = false;
@@ -36,18 +38,18 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
     }
   }
   function render() {
-    const titles = { checking: 'Checking this device…', idle: !phone() ? 'AI setup' : downloaded ? 'Downloaded — ready to start' : savedBytes ? 'Download incomplete' : 'AI not downloaded', downloading: 'Downloading AI · ' + percent + '%', starting: phone() ? 'Downloaded — starting AI' : 'Starting selected AI', ready: 'Ready to chat', error: downloaded ? 'Downloaded — AI is not running' : 'Setup needs attention' };
+    const titles = { checking: 'Preparing offline app…', idle: !phone() ? 'AI setup' : downloaded ? offlineReady ? 'Downloaded — ready to start' : 'Finish offline setup' : savedBytes ? 'Download incomplete' : 'AI not downloaded', downloading: 'Downloading AI · ' + percent + '%', starting: phone() ? 'Downloaded — starting AI' : 'Starting selected AI', ready: 'Ready to chat', error: downloaded ? 'Downloaded — AI is not running' : 'Setup needs attention' };
     $('ai-state-card').dataset.state = phase;
     $('ai-state-label').textContent = titles[phase];
-    $('ai-storage-status').textContent = !phone() ? 'Files are managed by the selected model.' : !storageAvailable ? 'Website storage is unavailable.' : downloaded ? 'Downloaded on this device.' : savedBytes ? 'Partly downloaded · ' + Math.floor(savedBytes / 1000000) + ' of ' + size + ' MB saved.' : 'Not downloaded · about ' + size + ' MB.';
+    $('ai-storage-status').textContent = !phone() ? 'Files are managed by the selected model.' : !storageAvailable ? 'Website storage is unavailable.' : downloaded ? 'AI model: saved. Offline app: ' + (offlineReady ? 'saved.' : 'not saved yet.') : savedBytes ? 'Partly downloaded · ' + Math.floor(savedBytes / 1000000) + ' of ' + size + ' MB saved.' : 'Not downloaded · about ' + size + ' MB for AI, plus 12 MB for the offline app.';
     $('ai-status').textContent = detail;
     $('ai-download-progress').hidden = phase !== 'downloading';
     $('ai-download-progress').value = percent;
     $('ai-setup').hidden = ready;
     $('desktop-ai-options').hidden = mobile;
-    $('ai-setup-help').textContent = phone() ? 'One download, about ' + size + ' MB. Keep this page open until Ready to chat.' : 'The selected model will load using its existing browser cache.';
+    $('ai-setup-help').textContent = phone() ? 'Connect once to save AI and the offline app. Then reopen and chat without internet. Use this same browser or installed app.' : 'The selected model will load using its existing browser cache.';
     $('enable-ai').disabled = setupBusy();
-    $('enable-ai').textContent = phone() ? !storageAvailable ? 'Check device storage' : downloaded ? 'Start AI' : savedBytes ? 'Finish download' : 'Download AI · ' + size + ' MB' : 'Start selected AI';
+    $('enable-ai').textContent = phone() ? !storageAvailable ? 'Check device storage' : downloaded ? offlineReady ? 'Start AI' : 'Finish offline setup' : savedBytes ? 'Finish download' : 'Download for offline use' : 'Start selected AI';
     $('cancel-ai').hidden = !['downloading','starting'].includes(phase);
     $('switch-model').hidden = mobile || !ready;
     $('ai-open-chat').hidden = !ready;
@@ -76,11 +78,19 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
   function draw() { for (const element of $('messages').querySelectorAll('.message')) element.remove(); $('welcome').hidden = history.length > 0; for (const message of history) add(message.role, message.content); recent(); }
   function resizePrompt() { $('prompt').style.height = 'auto'; $('prompt').style.height = Math.min($('prompt').scrollHeight, 120) + 'px'; }
   function newChat() { current = null; history = []; pending = queued = partial = null; partialText = ''; $('prompt').value = ''; resizePrompt(); draw(); }
+  function changed() { document.dispatchEvent(new Event('afri-workspace-change')); }
+  window.AfriChat = {
+    export: () => ({ threads: threads.map(thread => ({ messages: thread.messages.map(message => ({ role: message.role, content: message.content })) })), current: threads.indexOf(current) }),
+    restore: data => {
+      threads = Array.isArray(data?.threads) ? data.threads.slice(-30).map(thread => ({ messages: Array.isArray(thread.messages) ? thread.messages.filter(message => ['user','assistant'].includes(message?.role) && typeof message.content === 'string').slice(-100).map(message => ({ role: message.role, content: message.content.slice(0, 6000) })) : [] })) : [];
+      current = threads[data?.current] || threads.at(-1) || null; history = current?.messages || []; draw();
+    },
+  };
   async function checkFiles(id = runId) {
     if (!phone()) return;
     const result = await inspectFiles();
     if (id !== runId || !phone()) return result;
-    downloaded = result.downloaded; storageAvailable = result.available; savedBytes = result.savedBytes || 0; render(); return result;
+    downloaded = result.downloaded; offlineReady = result.offlineReady === true; storageAvailable = result.available; savedBytes = result.savedBytes || 0; render(); return result;
   }
   function restoreDraft() {
     if (partial) partial.remove(); partial = null; partialText = '';
@@ -106,6 +116,7 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
   function startRuntime() {
     if (generating || ['downloading','starting'].includes(phase)) return;
     if (phone() && !downloaded) { setPhase('idle', 'Download AI first. Your message will stay here.'); return; }
+    if (phone() && !offlineReady) { setPhase('idle', 'The model is saved, but the offline app is incomplete. Tap Finish offline setup; your model will be reused.'); return; }
     let model;
     try { model = options.resolve($('model-choice').value, $('model-id').value, $('model-revision').value, $('model-dtype').value, $('engine').value); }
     catch (error) { fail(error.message); return; }
@@ -123,7 +134,7 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
           detail = phone() ? message.phase === 'warming' ? 'Checking that AI can answer before opening chat…' : 'Starting AI from the files saved on this device…' : message.text; render();
         } else if (message.type === 'ready') {
           stopTimer(); ready = true; if (message.usedFallback) $('engine').value = 'wasm';
-          remember('ready'); setPhase('ready', 'AI is running. You can chat now.');
+          remember('ready'); setPhase('ready', phone() ? 'AI is running on this device. The app and AI are saved for offline use.' : 'AI is running. You can chat now.');
           if (!$('view-settings').hidden) window.AfriView('chat');
           const question = queued; queued = null;
           if (question && $('prompt').value.trim() === question) sendQuestion(question);
@@ -136,6 +147,7 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
           stopTimer(); history.push({ role: 'assistant', content: message.text });
           if (partial) format(partial, message.text); else add('assistant', message.text);
           partial = pending = null; partialText = ''; generating = false; render();
+          changed();
         } else if (['quiz-result','quiz-error'].includes(message.type) && quizJob) {
           stopTimer(); const job = quizJob; quizJob = null; generating = false; render();
           if (message.type === 'quiz-result') job.resolve(message.row); else job.reject(Error(message.text));
@@ -172,9 +184,15 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
   async function beginSetup() {
     if (generating || ['downloading','starting'].includes(phase)) { window.AfriView('settings'); return; }
     if (phone()) {
-      setPhase('checking', 'Checking whether AI is already saved…');
-      await checkFiles();
+      const id = ++runId;
+      setPhase('checking', 'Saving the offline app and AI engine. Existing model files will be reused…');
+      try { await saveOffline(); } catch (error) { if (id === runId) fail(error.message); return; }
+      if (id !== runId) return;
+      // Request retention where supported; rejection does not erase the package.
+      void navigator.storage?.persist?.().catch(() => {});
+      await checkFiles(id);
       if (!storageAvailable) { setPhase('error', 'Cannot access website storage. Open a normal Safari tab or allow website storage, then try again.'); return; }
+      if (!offlineReady) { fail('The offline app is not saved yet. Connect once and tap Finish offline setup. Existing model files are kept.'); return; }
       if (!downloaded) { startDownload(); return; }
     }
     phase = 'idle'; startRuntime();
@@ -204,7 +222,7 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
   $('ai-open-chat').onclick = () => { window.AfriView('chat'); $('prompt').focus(); };
   $('cancel-ai').onclick = () => { queued = null; fail('Setup cancelled. Completed download files are kept. Tap the setup button to continue.'); };
   $('stop').onclick = () => { queued = null; fail('AI stopped. Your message is kept. Tap Send to start again.'); };
-  $('clear-chat').onclick = () => { if (!generating && !setupBusy()) { newChat(); window.AfriView('chat'); $('prompt').focus(); } };
+  $('clear-chat').onclick = () => { if (!generating && !setupBusy()) { newChat(); changed(); window.AfriView('chat'); $('prompt').focus(); } };
   document.addEventListener('afri-session-reset', () => { threads = []; newChat(); });
   $('model-choice').onchange = () => {
     if (phone()) phoneDefaults();
@@ -247,7 +265,7 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
   document.addEventListener('afri-session-enter', () => {
     if (entered) return; entered = true;
     void initialized.then(() => {
-      if (saved?.phase === 'ready' && saved.resume && !interrupted && (phone() ? downloaded && saved.selection === 'phone' : true) && phase === 'idle') startRuntime();
+      if (saved?.phase === 'ready' && saved.resume && !interrupted && (phone() ? downloaded && offlineReady && saved.selection === 'phone' : true) && phase === 'idle') startRuntime();
     });
   });
   return { initialized };

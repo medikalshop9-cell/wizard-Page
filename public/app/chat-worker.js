@@ -9,11 +9,12 @@ self.onmessage=async ({data:m})=>{
   if(m.type==='load'&&!loading&&!generator){loading=true;try{
     const chosen=globalThis.AfriModelOptions.resolve('custom',m.model?.id,m.model?.revision,m.model?.dtype,m.model?.device);
     phoneModel=globalThis.AfriModelOptions.isPhoneModel(chosen);
-    // Use the smaller WASM runtime for phones; keep the desktop GPU runtime separate.
+    // Phone startup uses only the engine installed with this app, never a CDN.
     const runtime=phoneModel
-      ?await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1')
+      ?await import('./vendor/phone/transformers.web.min.js')
       :await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
     const {pipeline,env}=runtime; TextStreamer=runtime.TextStreamer;
+    if(phoneModel)env.backends.onnx.wasm.wasmPaths=new URL('./vendor/phone/',import.meta.url).href;
     const loaded=await loadChatModel({chosen,pipeline,env,hardware:navigator,system:SYSTEM,cachedOnly:m.cachedOnly===true,report:info=>post('progress',info)});
     generator=loaded.generator;
     post('ready',{device:loaded.device==='webgpu'?'GPU':'CPU',dtype:chosen.dtype,usedFallback:loaded.usedFallback});

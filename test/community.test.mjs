@@ -206,11 +206,15 @@ test('publishing, comments, persistence, live notifications, and private configu
     const appPage = await fetch(server.base + '/app/');
     assert.equal(appPage.status, 200);
     assert.equal(await appPage.text(), await readFile(path.join(root, 'public/app/index.html'), 'utf8'));
-    for (const filename of await readdir(path.join(root, 'public/app'))) {
+    const appDirectory = path.join(root, 'public/app');
+    const appEntries = await readdir(appDirectory, { recursive: true, withFileTypes: true });
+    for (const entry of appEntries.filter(entry => entry.isFile())) {
+      const filename = path.relative(appDirectory, path.join(entry.parentPath, entry.name)).split(path.sep).join('/');
       const resource = await fetch(`${server.base}/app/${filename}`);
       assert.equal(resource.status, 200, `Web app file must be served: ${filename}`);
       assert.deepEqual(Buffer.from(await resource.arrayBuffer()), await readFile(path.join(root, 'public/app', filename)));
-      if (filename.endsWith('.js')) assert.match(resource.headers.get('content-type'), /javascript/);
+      if (/\.m?js$/.test(filename)) assert.match(resource.headers.get('content-type'), /javascript/);
+      if (filename.endsWith('.wasm')) assert.equal(resource.headers.get('content-type'), 'application/wasm');
       if (filename.endsWith('.webmanifest')) assert.match(resource.headers.get('content-type'), /application\/manifest\+json/);
     }
     const manifest = await (await fetch(server.base + '/app/manifest.webmanifest')).json();

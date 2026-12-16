@@ -1,2 +1,3 @@
 # Keep the supplied web app byte-for-byte intact across Git checkouts.
 public/app/** -text whitespace=trailing-space,space-before-tab,cr-at-eol
+public/app/vendor/** -whitespace

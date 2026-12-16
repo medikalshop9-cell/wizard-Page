@@ -3,13 +3,13 @@
 const $=id=>document.getElementById(id);
 const online=$('online-account'), home=$('view-account');
 let authMode='login';
-function showChoices(){ $('entry-choices').hidden=false; $('entry-auth').hidden=true; home.append(online); $('password').value=''; }
+function showChoices(){ $('entry-choices').hidden=false; $('saved-accounts').hidden=false; $('entry-auth').hidden=true; home.append(online); $('password').value=''; void window.AfriLocalAccounts?.refresh(); }
 function welcome(){ $('shell').hidden=true; $('shell').inert=true; $('entry').hidden=false; $('splash').hidden=true; $('entry-card').hidden=false; showChoices(); $('entry-signup').focus(); }
 function enter(){ home.append(online); $('entry').hidden=true; $('shell').hidden=false; $('shell').inert=false; window.AfriView('chat'); document.dispatchEvent(new Event('afri-session-enter')); }
-function auth(next){authMode=next; $('entry-choices').hidden=true; $('entry-auth').hidden=false; $('entry-auth-slot').append(online); window.AfriChooseAuth?.(next); $(next==='signup'?'display-name':'email').focus();}
-window.AfriWelcome=welcome;window.AfriEnterSession=enter;window.AfriEntryMode=()=>authMode;
+function auth(next){authMode=next; $('entry-choices').hidden=true; $('saved-accounts').hidden=true; $('entry-auth').hidden=false; $('entry-auth-slot').append(online); window.AfriChooseAuth?.(next); $('account-phone').focus();}
+window.AfriWelcome=welcome;window.AfriEnterSession=enter;window.AfriOpenAuth=auth;window.AfriEntryMode=()=>authMode;
 $('entry-signup').onclick=()=>auth('signup'); $('entry-login').onclick=()=>auth('login'); $('entry-back').onclick=showChoices;
-$('entry-guest').onclick=()=>{window.AfriSetName('');enter();};
+$('entry-guest').onclick=async()=>{await window.AfriLocalAccounts?.guest();window.AfriResetSession();window.AfriSetName('');enter();};
 // A fixed UTC calendar means the same message is selected on every device on the same day.
 const messages = [
   {

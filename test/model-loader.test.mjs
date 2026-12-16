@@ -48,6 +48,8 @@ test('starting a saved model forbids downloading missing model files', async () 
   await loadChatModel({ chosen, env, hardware: {}, system: 'Test', report() {}, cachedOnly: true, pipeline: async (task, id, options) => {
     assert.equal(options.local_files_only, true);
     assert.equal(env.allowLocalModels, true, 'Transformers v3 rejects cached-only loading when local models are disabled');
+    assert.equal(options.session_options.enableCpuMemArena, false);
+    assert.equal(options.session_options.enableMemPattern, false);
     return generator();
   } });
 });

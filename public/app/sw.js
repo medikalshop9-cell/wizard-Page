@@ -1,5 +1,37 @@
 'use strict';
-const CACHE='afrilearn-pilot-chat-v14-simple-setup';const ASSETS=['./','./index.html','./style.css','./app.js','./chat.js','./format.js','./quiz-core.js','./wizard.js','./model-options.js','./chat-worker.js','./model-loader.js','./model-files.js','./download-worker.js','./config.js','./firebase-pilot.js','./manifest.webmanifest','./logo.png','./onboarding.js','./account-config.js','./icon-192.png','./icon-512.png'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('afrilearn-pilot-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET')return;if(u.origin==='https://cdn.jsdelivr.net' && u.pathname.startsWith('/npm/') && !u.search){e.respondWith(caches.open('afrilearn-chat-runtime-v1').then(async c=>{const old=await c.match(e.request);if(old)return old;const r=await fetch(e.request);if(r.ok&&r.type!=='opaque'){try{await c.put(e.request,r.clone());}catch{}}return r;}));return;}if(u.origin!==self.location.origin)return;const scope=new URL(self.registration.scope);if(!ASSETS.some(p=>new URL(p,scope).href===u.href))return;e.respondWith(fetch(e.request).then(res=>{if(res.ok){const copy=res.clone();e.waitUntil(caches.open(CACHE).then(c=>c.put(e.request,copy)));}return res;}).catch(()=>caches.match(e.request).then(r=>r||Response.error())));});
+// Build 15.3: offline phone accounts, saved learning, and online shell update checks.
+importScripts('./offline-manifest.js');
+const { cache: CACHE, assets: ASSETS } = self.AfriOffline;
+const scope = new URL(self.registration.scope);
+const appUrls = new Set(ASSETS.map(asset => new URL(asset, scope).href));
+self.addEventListener('message', event => {
+  if (event.data?.type === 'offline-version') event.ports[0]?.postMessage({ version: self.AfriOffline.version });
+});
+self.addEventListener('install', event => event.waitUntil((async () => {
+  const cache = await caches.open(CACHE);
+  // Installation succeeds only after the UI AND the local CPU engine are saved.
+  await cache.addAll(ASSETS.map(asset => new Request(new URL(asset, scope), { cache: 'reload' })));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  await self.clients.claim();
+  const keys = await caches.keys();
+  await Promise.all(keys.filter(key => key.startsWith('afrilearn-pilot-') && key !== CACHE).map(key => caches.delete(key)));
+  // Keep transformers-cache: it contains the user's already downloaded model.
+})()));
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== scope.origin) return;
+  url.search = ''; url.hash = '';
+  if (!appUrls.has(url.href)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const saved = await cache.match(url.href);
+    if (saved) return saved;
+    // Repair evicted app files while online. Complete installations never make
+    // a network request to start the engine or reopen the app.
+    const response = await fetch(event.request);
+    if (response.ok) await cache.put(url.href, response.clone());
+    return response;
+  })());
+});
