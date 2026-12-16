@@ -1,8 +1,10 @@
 # AfriLearn E4 → 1.5B student
 
-Status: **exact E4 teacher inference is running on Kaggle's T4 GPU**. Input and teacher hashes passed, GPU offload was verified, and assessment responses are being saved. No trained student weights, student quality result, or physical iPhone result exists yet. The main app remains on the original E4.
+Status: **E4 teacher generation completed; student setup restarted with saved teacher checkpoints**. Input and teacher hashes passed, GPU offload was verified, and all six teacher response sets were saved. No trained student weights, student quality result, or physical iPhone result exists yet. The main app remains on the original E4.
 
-Run: [AfriLearn E4 distillation, version 4](https://www.kaggle.com/code/medikalshop/afrilearn-e4-to-1p5b?scriptVersionId=383880694) (private). Earlier setup runs caught Kaggle expanding the nested runtime archive and the engine suppressing GPU allocation logs at its default verbosity. The corrected package uses an opaque `.payload` suffix, enables detailed engine logs, and retains full integrity and GPU checks.
+Run: [AfriLearn E4 distillation, version 5](https://www.kaggle.com/code/medikalshop/afrilearn-e4-to-1p5b?scriptVersionId=383884406) (private), with version 4's output attached to reuse teacher replies. Earlier setup runs caught Kaggle expanding the nested runtime archive and the engine suppressing GPU allocation logs at its default verbosity. The corrected package uses an opaque `.payload` suffix and detailed engine logs. Version 4 completed teacher generation, then an unrelated TensorFlow/protobuf import conflict stopped the PyTorch student loader; version 5 disables the unused TensorFlow/Flax backends before imports. Integrity and GPU checks remain enabled.
+
+Fresh E4 baseline: 100/108 standalone status decisions, 102/108 guarded decisions, 106/108 schema-valid answers, four standalone false full-credit decisions and one guarded false full-credit decision. The separate 60-case chat proxy macro score is 0.95. These are synthetic regression/proxy measurements, not independent educational validation.
 
 This is sequence-level knowledge distillation: the exact original E4 GGUF supplies responses, and a smaller student learns those checked responses alongside the original synthetic training targets. The student is a new trained model, not an unchanged pretrained replacement. Original E4 files and adapter archives are opened read-only. A separate local adapter safety copy is made outside the cloud package.
 

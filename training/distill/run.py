@@ -246,6 +246,10 @@ def encode_example(tokenizer, row, max_length):
 
 
 def train_student(config, datasets, verifier, output, scratch):
+    # This is a PyTorch-only job. Kaggle also installs unrelated TensorFlow/JAX
+    # versions whose optional imports can conflict with the pinned converter.
+    os.environ['USE_TF'] = '0'
+    os.environ['USE_FLAX'] = '0'
     import torch
     import transformers
     import peft

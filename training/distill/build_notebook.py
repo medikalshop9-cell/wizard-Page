@@ -36,13 +36,30 @@ config = json.loads((job/'config.json').read_text())
 verified = verify_inputs(inputs,config)
 print('Verified input counts:',verified['counts'])
 subprocess.run([sys.executable,'-m','pip','install','--quiet','-r',str(job/'requirements.txt')],check=True)
-'''), code('''import torch
+'''), code('''import os, shutil
+os.environ['USE_TF'] = '0'
+os.environ['USE_FLAX'] = '0'
+import torch
 assert torch.cuda.is_available(), 'Enable a T4 or newer GPU in notebook settings.'
 assert torch.cuda.get_device_capability(0) >= (7,5), 'The supplied teacher runtime requires a T4 or newer GPU.'
 print('GPU:',torch.cuda.get_device_name(0))
 print('GPU memory GiB:',round(torch.cuda.get_device_properties(0).total_memory/1024**3,2))
 output = Path('/kaggle/working/AfriLearn_Student_E4_v1')
 scratch = Path('/kaggle/temp/afrilearn-e4-distillation')
+output.mkdir(parents=True,exist_ok=True)
+# Optionally attach a previous run's notebook output. The job rechecks every
+# cached model identity and prompt hash before any response can be reused.
+resume_roots = list(Path('/kaggle/input').rglob('teacher_assessment_train.jsonl'))
+assert len(resume_roots) <= 1, 'Attach at most one previous E4 teacher output.'
+if resume_roots:
+    for kind in ('assessment','chat'):
+        for split in ('train','validation','test'):
+            name = 'teacher_'+kind+'_'+split+'.jsonl'
+            source = resume_roots[0].parent/name
+            assert source.is_file(), 'Missing teacher response cache: '+name
+            if not (output/name).exists():
+                shutil.copyfile(source,output/name)
+            print('Reusing teacher checkpoint:',name)
 subprocess.run([sys.executable,'-u',str(job/'run.py'),'--inputs',str(inputs),
                 '--output',str(output),'--scratch',str(scratch)],check=True)
 '''), code('''import zipfile
