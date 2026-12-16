@@ -6,7 +6,7 @@ export const E4 = Object.freeze({
   chatTemplateSha256: 'cd8e9439f0570856fd70470bf8889ebd8b5d1107207f67a5efb46e342330527f',
   engine: 'wllama 4.1.0 · Safari Asyncify compatibility · CPU',
 });
-export const CACHE = 'afrilearn-e4-validation-2';
+export const CACHE = 'afrilearn-e4-validation-3';
 export const ASSETS = ['./', './index.html', './style.css', './app.js', './model.js',
   './storage.js', './store-worker.js', './engine.js', './vendor/wllama.js',
   './vendor/wllama-compat.wasm', './vendor/sha256.js', './manifest.webmanifest'];

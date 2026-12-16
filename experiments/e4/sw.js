@@ -1,4 +1,4 @@
-const CACHE='afrilearn-e4-validation-2';
+const CACHE='afrilearn-e4-validation-3';
 const ASSETS=['./','./index.html','./style.css','./app.js','./model.js','./storage.js','./store-worker.js','./engine.js','./vendor/wllama.js','./vendor/wllama-compat.wasm','./vendor/sha256.js','./manifest.webmanifest'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));

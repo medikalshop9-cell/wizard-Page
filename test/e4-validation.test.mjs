@@ -54,6 +54,14 @@ test('the whole engine and shell are present, without caching a multi-gigabyte m
   assert.ok(ASSETS.includes('./vendor/wllama-compat.wasm'));
   for (const asset of ASSETS) { const target = new URL('../experiments/e4/' + (asset === './' ? 'index.html' : asset.slice(2)), import.meta.url); assert.ok((await stat(target)).isFile(), asset); }
 });
+test('Vercel isolates both the exact E4 navigation URL and nested engine files', async () => {
+  const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
+  for (const source of ['/e4-test/', '/e4-test/:path*']) {
+    const headers = Object.fromEntries(config.headers.find(rule => rule.source === source)?.headers.map(({key,value}) => [key,value]) || []);
+    assert.equal(headers['Cross-Origin-Opener-Policy'], 'same-origin', source);
+    assert.equal(headers['Cross-Origin-Embedder-Policy'], 'require-corp', source);
+  }
+});
 test('a verified E4 download is reused without a second network request', async () => {
   const browser = harness(); await browser.send({ type: 'download' });
   assert.equal(browser.messages.at(-1).type, 'saved');
