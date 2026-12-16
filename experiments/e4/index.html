@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101a16"><title>AfriLearn E4 offline validation</title><link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest"></head><body><main>
+<h1>AfriLearn E4</h1><p>Original fine-tuned 7B model. Safari-compatible offline test.</p>
+<section><strong id="identity"></strong><p id="storage">Checking device storage…</p><p id="status" role="status">Preparing test…</p><progress id="progress" max="100" value="0" hidden></progress>
+<div class="actions"><button id="save">Save E4 once · 4.68 GB</button><label class="button">Import original GGUF<input type="file" id="import" accept=".gguf" hidden></label><button id="start" disabled>Start saved E4</button><button id="stop" disabled>Stop engine</button></div>
+<p class="note" id="source-help">First download needs a connection. The model and engine must both be saved. A physical iPhone has not been validated by this page until you run it there.</p></section>
+<section><form id="chat"><label for="prompt">Ask E4</label><textarea id="prompt" rows="3" maxlength="3000" required placeholder="Write an African poem"></textarea><button id="send" disabled>Send</button></form><pre id="answer" aria-live="polite"></pre></section>
+<section><h2>Validation</h2><button id="examples" disabled>Run poem and R-code checks</button><p id="environment"></p><pre id="report"></pre><details><summary>Engine log</summary><pre id="log"></pre></details></section>
+<script type="module" src="app.js"></script></main></body></html>

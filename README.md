@@ -4,6 +4,10 @@ AfriLearn is an AI-powered learning assistant for primary school students in Afr
 
 This repository contains the dark informational website, a combined Blog & Discussion page, live Voices, and the Firebase-backed community API. Voices and Blog & Discussion share the same saved comments. The website's community features use the internet; they are separate from the offline learning assistant.
 
+## Original E4 validation
+
+The separate [`experiments/e4/`](experiments/e4/README.md) build tests the original 4.68 GB AfriLearn E4 GGUF using a locally bundled Safari compatibility engine. It is served at `/e4-test/`; the GGUF itself remains outside Git and the public build. See the [recorded offline inference results](reports/e4-validation-2026-12-16.md). Physical iPhone validation is pending. The production `/app/` model is unchanged.
+
 ## Run locally
 
 Requires Node.js 20 or later.

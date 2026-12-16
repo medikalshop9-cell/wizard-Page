@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, rm, stat } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertPublicSafe } from './check-secrets.mjs';
@@ -31,6 +31,16 @@ for (const resource of resources) {
   }
 }
 await assertPublicSafe();
+await assertPublicSafe(path.join(root, 'experiments', 'e4'));
+async function rejectResearchWeights(directory) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const filename = path.join(directory, entry.name);
+    if (entry.isDirectory()) await rejectResearchWeights(filename);
+    else if (entry.name.toLowerCase().endsWith('.gguf')) throw Error('Research GGUF files must stay outside the website build.');
+  }
+}
+await rejectResearchWeights(path.join(root, 'experiments', 'e4'));
+await rejectResearchWeights(path.join(root, 'public'));
 if (path.dirname(output) !== root || path.basename(output) !== 'dist') throw new Error('Invalid build output directory.');
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
@@ -38,4 +48,6 @@ for (const file of ['index.html', 'blog.html', 'discussion.html', 'styles.css', 
   await cp(path.join(root, file), path.join(output, file));
 }
 await cp(path.join(root, 'public'), output, { recursive: true });
+// Separate E4 validation page. The GGUF stays outside the repository/build.
+await cp(path.join(root, 'experiments', 'e4'), path.join(output, 'e4-test'), { recursive: true });
 console.log('AfriLearn built successfully in dist/.');

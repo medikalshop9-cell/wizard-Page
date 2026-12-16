@@ -30,6 +30,7 @@ const buildDirectory = valueOf('--dir');
 const root = buildDirectory ? path.resolve(projectRoot, buildDirectory) : projectRoot;
 const assetRoot = buildDirectory ? path.join(root, 'assets') : path.join(root, 'public', 'assets');
 const appRoot = buildDirectory ? path.join(root, 'app') : path.join(root, 'public', 'app');
+const e4Root = buildDirectory ? path.join(root, 'e4-test') : path.join(root, 'experiments', 'e4');
 const vercelConfig = JSON.parse(await readFile(path.join(projectRoot, 'vercel.json'), 'utf8'));
 const redirects = new Map((vercelConfig.redirects || []).map(rule => [rule.source, rule]));
 const port = Number(valueOf('--port') ?? process.env.PORT ?? 5173);
@@ -59,6 +60,13 @@ const server = http.createServer(async (request, response) => {
     if (pathname === '/') filename = path.join(root, 'index.html');
     else if (pageRoutes.has(pathname)) filename = path.join(root, pageRoutes.get(pathname));
     else if (entryFiles.has(pathname)) filename = path.join(root, pathname.slice(1));
+    else if (pathname.startsWith('/e4-test/')) {
+      filename = path.resolve(e4Root, pathname.slice('/e4-test/'.length) || 'index.html');
+      if (!filename.startsWith(`${e4Root}${path.sep}`) || path.extname(filename).toLowerCase() === '.gguf') {
+        response.writeHead(403).end();
+        return;
+      }
+    }
     else if (pathname.startsWith('/app/')) {
       filename = path.resolve(appRoot, pathname.slice('/app/'.length) || 'index.html');
       if (!filename.startsWith(`${appRoot}${path.sep}`)) {
@@ -89,7 +97,9 @@ const server = http.createServer(async (request, response) => {
       'X-Content-Type-Options': 'nosniff',
     };
     for (const rule of vercelConfig.headers || []) {
-      if (rule.source === pathname) for (const header of rule.headers) headers[header.key] = header.value;
+      if (rule.source === pathname || (rule.source === '/e4-test/:path*' && pathname.startsWith('/e4-test/'))) {
+        for (const header of rule.headers) headers[header.key] = header.value;
+      }
     }
     let start = 0;
     let end = info.size - 1;
