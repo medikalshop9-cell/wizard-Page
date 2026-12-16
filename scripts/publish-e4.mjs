@@ -47,6 +47,7 @@ for (const part of parts) {
   console.log('Verified part ' + (part.index + 1) + ': byte length and GitHub SHA-256 match.');
 }
 if (release.draft) release = await api('/releases/' + release.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ draft: false, make_latest: 'false' }) });
+for (const part of parts) part.url = `https://github.com/${repository}/releases/download/${tag}/${part.name}`;
 const manifest = { version: 1, ...E4, repository, tag, release: release.html_url, parts };
 await mkdir('public/app/e4', { recursive: true });
 await writeFile('public/app/e4/download.json', JSON.stringify(manifest, null, 2) + '\n');

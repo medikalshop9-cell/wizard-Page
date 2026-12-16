@@ -18,12 +18,14 @@ test('offline readiness includes the engine, WASM and every app dependency', asy
   const storage = store();
   for (const asset of manifest.assets) storage.entries.set(new URL(asset, base).href, new Response('saved'));
   assert.equal(await inspectOfflineShell(storage.caches, base), true);
-  storage.entries.delete(new URL('./vendor/phone/ort-wasm-simd-threaded.wasm', base).href);
+  storage.entries.delete(new URL('./e4/vendor/wllama-compat.wasm', base).href);
   assert.equal(await inspectOfflineShell(storage.caches, base), false);
   const worker = await readFile(new URL('../public/app/chat-worker.js', import.meta.url), 'utf8');
-  assert.match(worker, /phoneModel\s*\?await import\('\.\/vendor\/phone\/transformers.web.min.js'\)/);
-  const engine = await readFile(new URL('../public/app/vendor/phone/transformers.web.min.js', import.meta.url), 'utf8');
-  assert.equal(engine.match(/from"\.\/ort\.wasm\.min\.mjs"/g)?.length, 2, 'The engine must not import bare/CDN runtime packages.');
+  assert.match(worker, /from '\.\/e4\/runtime.js'/);
+  assert.doesNotMatch(worker, /transformers|cdn\.jsdelivr/);
+  const engine = await readFile(new URL('../public/app/e4/engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /\.\/vendor\/wllama-compat.wasm/);
+  assert.match(engine, /compat: true, noWebGPU: true/);
 });
 
 test('installed app reopens and loads the whole local runtime when all network requests fail', async () => {

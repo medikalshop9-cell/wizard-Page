@@ -1,5 +1,6 @@
 import './model-options.js';
-import { PHONE_BYTES } from './model-files.js';
+import { E4 } from './e4/model.js';
+const PHONE_BYTES = E4.bytes;
 import { inspectOfflinePackage, prepareOffline } from './offline.js';
 
 export function setupChat({ window, document, navigator = {}, Worker = window.Worker,
@@ -9,17 +10,17 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
   timers = { setInterval: (fn, ms) => window.setInterval(fn, ms), clearInterval: id => window.clearInterval(id) } }) {
   const $ = id => document.getElementById(id), options = globalThis.AfriModelOptions;
   const mobile = options.isIOS(navigator) || /Android|Mobile/i.test(navigator.userAgent || '') || Boolean(window.matchMedia?.('(max-width:760px)')?.matches);
-  const preferenceKey = 'afrilearn-ai-preference-v1';
+  const preferenceKey = 'afrilearn-e4-preference-v1';
   let saved = null;
   try { saved = JSON.parse(window.localStorage?.getItem(preferenceKey) || 'null'); } catch {}
-  let phase = 'checking', detail = '', downloaded = false, offlineReady = false, storageAvailable = true, percent = 0, savedBytes = 0;
+  let phase = 'checking', detail = '', downloaded = false, offlineReady = false, storageAvailable = true, percent = 0, savedBytes = 0, transferPhase = 'downloading';
   let worker = null, downloader = null, runId = 0, ready = false, generating = false;
   let timer = null, activity = 0, queued = null, pending = null, partial = null, partialText = '';
   let history = [], threads = [], current = null, entered = false;
   const phone = () => $('model-choice').value === 'phone';
   const setupBusy = () => ['checking','downloading','starting'].includes(phase);
   const size = Math.ceil(PHONE_BYTES / 1000000);
-  function phoneDefaults() { $('model-choice').value = 'phone'; $('model-dtype').value = 'q8'; $('engine').value = 'wasm'; $('custom-model-fields').hidden = true; }
+  function phoneDefaults() { $('model-choice').value = 'phone'; $('model-dtype').value = 'q4'; $('engine').value = 'wasm'; $('custom-model-fields').hidden = true; }
   function remember(next) {
     try { window.localStorage?.setItem(preferenceKey, JSON.stringify({
       selection: $('model-choice').value, id: $('model-id').value, revision: $('model-revision').value,
@@ -38,20 +39,20 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
     }
   }
   function render() {
-    const titles = { checking: 'Preparing offline app…', idle: !phone() ? 'AI setup' : downloaded ? offlineReady ? 'Downloaded — ready to start' : 'Finish offline setup' : savedBytes ? 'Download incomplete' : 'AI not downloaded', downloading: 'Downloading AI · ' + percent + '%', starting: phone() ? 'Downloaded — starting AI' : 'Starting selected AI', ready: 'Ready to chat', error: downloaded ? 'Downloaded — AI is not running' : 'Setup needs attention' };
+    const titles = { checking: 'Preparing offline app…', idle: !phone() ? 'AI setup' : downloaded ? offlineReady ? 'Downloaded — ready to start' : 'Finish offline setup' : savedBytes ? 'Download incomplete' : 'AI not downloaded', downloading: (transferPhase === 'verifying' ? 'Verifying E4 · ' : 'Downloading AI · ') + percent + '%', starting: phone() ? 'Downloaded — starting AI' : 'Starting selected AI', ready: 'Ready to chat', error: downloaded ? 'Downloaded — AI is not running' : 'Setup needs attention' };
     $('ai-state-card').dataset.state = phase;
     $('ai-state-label').textContent = titles[phase];
-    $('ai-storage-status').textContent = !phone() ? 'Files are managed by the selected model.' : !storageAvailable ? 'Website storage is unavailable.' : downloaded ? 'AI model: saved. Offline app: ' + (offlineReady ? 'saved.' : 'not saved yet.') : savedBytes ? 'Partly downloaded · ' + Math.floor(savedBytes / 1000000) + ' of ' + size + ' MB saved.' : 'Not downloaded · about ' + size + ' MB for AI, plus 12 MB for the offline app.';
+    $('ai-storage-status').textContent = !storageAvailable ? 'Website storage is unavailable.' : downloaded ? 'AI model: saved. Offline app: ' + (offlineReady ? 'saved.' : 'not saved yet.') + ' Original AfriLearn E4 verified.' : savedBytes ? 'Partly downloaded · ' + Math.floor(savedBytes / 1000000) + ' of ' + size + ' MB saved.' : 'Not downloaded · original AfriLearn E4, 4.68 GB, plus 18 MB for the offline app.';
     $('ai-status').textContent = detail;
     $('ai-download-progress').hidden = phase !== 'downloading';
     $('ai-download-progress').value = percent;
     $('ai-setup').hidden = ready;
-    $('desktop-ai-options').hidden = mobile;
-    $('ai-setup-help').textContent = phone() ? 'Connect once to save AI and the offline app. Then reopen and chat without internet. Use this same browser or installed app.' : 'The selected model will load using its existing browser cache.';
+    $('desktop-ai-options').hidden = true;
+    $('ai-setup-help').textContent = 'On iPhone, add AfriLearn to Home Screen first and open it there. Download E4 once (4.68 GB), keep the app open until Ready, then chat offline. Startup can take several minutes. Use this same installed app.';
     $('enable-ai').disabled = setupBusy();
     $('enable-ai').textContent = phone() ? !storageAvailable ? 'Check device storage' : downloaded ? offlineReady ? 'Start AI' : 'Finish offline setup' : savedBytes ? 'Finish download' : 'Download for offline use' : 'Start selected AI';
     $('cancel-ai').hidden = !['downloading','starting'].includes(phase);
-    $('switch-model').hidden = mobile || !ready;
+    $('switch-model').hidden = true;
     $('ai-open-chat').hidden = !ready;
     for (const id of ['model-choice','model-id','model-revision','model-dtype','engine']) $(id).disabled = generating || setupBusy() || ready || (phone() && ['model-dtype','engine'].includes(id));
     $('open-ai').hidden = ready;
@@ -105,9 +106,9 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
     void checkFiles();
   }
   function startTimer(kind) {
-    stopTimer(); activity = now();
+    stopTimer(); activity = now(); const began = activity;
     timer = timers.setInterval(() => {
-      if (now() - activity > (kind === 'download' ? 120000 : 90000)) fail(kind === 'download' ? 'The download stopped receiving data. Tap the download button to continue. Completed files are kept.' : kind === 'reply'
+      if (now() - activity > (kind === 'download' ? 120000 : kind === 'reply' ? 180000 : 600000) || now() - began > (kind === 'download' ? 24 * 3600000 : 600000)) fail(kind === 'download' ? 'The download stopped receiving data. Tap the download button to continue. Completed files are kept.' : kind === 'reply'
         ? 'AI did not answer in time. Your message is kept. Tap Send to try again.'
         : 'AI is downloaded but could not finish starting. Tap Start AI to retry without downloading it again.');
     }, 10000);
@@ -131,7 +132,7 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
         if (worker !== active || id !== runId) return;
         activity = now(); const message = event.data;
         if (message.type === 'progress') {
-          detail = phone() ? message.phase === 'warming' ? 'Checking that AI can answer before opening chat…' : 'Starting AI from the files saved on this device…' : message.text; render();
+          detail = message.text || 'Starting E4 from the files saved on this device…'; render();
         } else if (message.type === 'ready') {
           stopTimer(); ready = true; if (message.usedFallback) $('engine').value = 'wasm';
           remember('ready'); setPhase('ready', phone() ? 'AI is running on this device. The app and AI are saved for offline use.' : 'AI is running. You can chat now.');
@@ -157,7 +158,7 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
     } catch { fail('This browser could not start AI. Use a current Safari or Chrome version and try again.'); }
   }
   function startDownload() {
-    const id = ++runId; percent = 0; remember('downloading');
+    const id = ++runId; percent = 0; transferPhase = 'downloading'; remember('downloading');
     setPhase('downloading', 'Saving AI to this device. Keep this page open.');
     startTimer('download');
     try {
@@ -167,8 +168,8 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
         if (downloader !== active || id !== runId) return;
         activity = now(); const message = event.data;
         if (message.type === 'download-progress') {
-          percent = message.percent; savedBytes = message.savedBytes ?? savedBytes;
-          setPhase('downloading', Math.min(size, Math.floor(message.downloadedBytes / 1000000)) + ' of ' + size + ' MB received. Keep this page open while files are saved.');
+          percent = message.percent; transferPhase = message.phase; savedBytes = message.savedBytes ?? savedBytes;
+          setPhase('downloading', message.phase === 'verifying' ? 'Download saved. Verifying the original E4 · ' + message.percent + '%. Wait for verification and startup to finish.' : Math.min(size, Math.floor(message.downloadedBytes / 1000000)) + ' of ' + size + ' MB received. Keep this page open. Completed chunks are kept if interrupted.');
         } else if (message.type === 'downloaded') {
           stopTimer(); active.terminate(); downloader = null;
           void (async () => {
@@ -246,16 +247,8 @@ export function setupChat({ window, document, navigator = {}, Worker = window.Wo
     }),
   };
   phoneDefaults();
-  if (!mobile && saved) {
-    try {
-      options.resolve(saved.selection, saved.id, saved.revision, saved.dtype, saved.device);
-      $('model-choice').value = saved.selection; $('model-id').value = saved.id || '';
-      $('model-revision').value = saved.revision || 'main'; $('model-dtype').value = saved.dtype; $('engine').value = saved.device;
-      if (phone()) phoneDefaults();
-    } catch {}
-  }
   const interrupted = ['loading','starting','downloading'].includes(saved?.phase);
-  $('desktop-ai-options').hidden = mobile;
+  $('desktop-ai-options').hidden = true;
   $('size-hint').textContent = options.sizeHint($('model-choice').value, $('model-dtype').value);
   render();
   const initialized = (async () => {

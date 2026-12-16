@@ -1,5 +1,5 @@
 'use strict';
-// Build 15.3: offline phone accounts, saved learning, and online shell update checks.
+// Build 16: original E4 GGUF, full local Safari engine, offline phone accounts.
 importScripts('./offline-manifest.js');
 const { cache: CACHE, assets: ASSETS } = self.AfriOffline;
 const scope = new URL(self.registration.scope);
@@ -17,7 +17,7 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
   await self.clients.claim();
   const keys = await caches.keys();
   await Promise.all(keys.filter(key => key.startsWith('afrilearn-pilot-') && key !== CACHE).map(key => caches.delete(key)));
-  // Keep transformers-cache: it contains the user's already downloaded model.
+  // Never delete OPFS model storage or the legacy model cache during updates.
 })()));
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);

@@ -7,6 +7,7 @@ import blogsHandler from '../api/blogs.js';
 import discussionsHandler from '../api/discussions.js';
 import liveHandler from '../api/live.js';
 import healthHandler from '../api/health.js';
+import e4ModelHandler from '../api/e4-model.js';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -37,7 +38,7 @@ const port = Number(valueOf('--port') ?? process.env.PORT ?? 5173);
 const mimeTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.wasm': 'application/wasm', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 const entryFiles = new Set(['/index.html', '/blog.html', '/discussion.html', '/styles.css', '/app.js', '/comments.js']);
 const pageRoutes = new Map([['/blog', 'blog.html']]);
-const apiRoutes = new Map([['/api/blogs', blogsHandler], ['/api/discussions', discussionsHandler], ['/api/live', liveHandler], ['/api/health', healthHandler]]);
+const apiRoutes = new Map([['/api/blogs', blogsHandler], ['/api/discussions', discussionsHandler], ['/api/live', liveHandler], ['/api/health', healthHandler], ['/api/e4-model', e4ModelHandler]]);
 
 const server = http.createServer(async (request, response) => {
   try {
@@ -97,7 +98,7 @@ const server = http.createServer(async (request, response) => {
       'X-Content-Type-Options': 'nosniff',
     };
     for (const rule of vercelConfig.headers || []) {
-      if (rule.source === pathname || (rule.source === '/e4-test/:path*' && pathname.startsWith('/e4-test/'))) {
+      if (rule.source === pathname || (rule.source === '/e4-test/:path*' && pathname.startsWith('/e4-test/')) || (rule.source === '/app/:path*' && pathname.startsWith('/app/'))) {
         for (const header of rule.headers) headers[header.key] = header.value;
       }
     }

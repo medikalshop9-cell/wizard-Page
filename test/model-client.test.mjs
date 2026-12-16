@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { setupChat } from '../public/app/chat.js';
-import { PHONE_BYTES } from '../public/app/model-files.js';
+import { E4 } from '../public/app/e4/model.js';
+const PHONE_BYTES = E4.bytes;
 
 const html = await readFile(new URL('../public/app/index.html', import.meta.url), 'utf8');
-const key = 'afrilearn-ai-preference-v1';
+const key = 'afrilearn-e4-preference-v1';
 const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 async function harness({ downloaded = false, available = true, offlineReady = true, storage = new Map(), hardware = { userAgent: 'iPhone' } } = {}) {
   class Element {
@@ -128,7 +129,7 @@ test('a stalled reply releases Send and keeps the draft and saved model', async 
   const app = await harness({ downloaded: true }); await app.send('Hello');
   await app.emit(app.workers[0], { type: 'ready', device: 'CPU' });
   assert.equal(app.$('send').disabled, true);
-  app.clock.value += 90001;
+  app.clock.value += 180001;
   for (const fn of [...app.timers.values()]) fn();
   await settle();
   assert.equal(app.$('send').disabled, false);

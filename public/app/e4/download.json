@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "name": "AfriLearn E4 · Qwen2.5-7B-Instruct · Q4_K_M",
+  "file": "AfriLearn-E4-Q4_K_M.gguf",
+  "bytes": 4683073472,
+  "sha256": "982914e103bf0d6969378253c18785744db27c1392e3e725f4c9740fc1963d11",
+  "chatTemplateSha256": "cd8e9439f0570856fd70470bf8889ebd8b5d1107207f67a5efb46e342330527f",
+  "engine": "wllama 4.1.0 · Safari Asyncify compatibility · CPU",
+  "repository": "medikalshop9-cell/wizard-Page",
+  "tag": "afrilearn-e4-982914e103bf",
+  "release": "https://github.com/medikalshop9-cell/wizard-Page/releases/tag/afrilearn-e4-982914e103bf",
+  "parts": [
+    {
+      "index": 0,
+      "offset": 0,
+      "bytes": 1073741824,
+      "name": "AfriLearn-E4-Q4_K_M.gguf.part01",
+      "sha256": "132b9b0729d9b8663a46d650669e4515e0087689e9d13fd029126a2852c341b1",
+      "assetId": 890585563,
+      "url": "https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-e4-982914e103bf/AfriLearn-E4-Q4_K_M.gguf.part01"
+    },
+    {
+      "index": 1,
+      "offset": 1073741824,
+      "bytes": 1073741824,
+      "name": "AfriLearn-E4-Q4_K_M.gguf.part02",
+      "sha256": "b412bc1e2e67df2c0efbaa5080d83eb4bce7db022acd6f10abab62dd337651b5",
+      "assetId": 890591252,
+      "url": "https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-e4-982914e103bf/AfriLearn-E4-Q4_K_M.gguf.part02"
+    },
+    {
+      "index": 2,
+      "offset": 2147483648,
+      "bytes": 1073741824,
+      "name": "AfriLearn-E4-Q4_K_M.gguf.part03",
+      "sha256": "2e997228f95d359438a9201f81a323a26f19f44b262ff8fe56dbbc887ab047e3",
+      "assetId": 890594959,
+      "url": "https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-e4-982914e103bf/AfriLearn-E4-Q4_K_M.gguf.part03"
+    },
+    {
+      "index": 3,
+      "offset": 3221225472,
+      "bytes": 1073741824,
+      "name": "AfriLearn-E4-Q4_K_M.gguf.part04",
+      "sha256": "2af5416f4d2bba9fda7e92dbdd3962d019d9505226c657724786b59f33767a07",
+      "assetId": 890605573,
+      "url": "https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-e4-982914e103bf/AfriLearn-E4-Q4_K_M.gguf.part04"
+    },
+    {
+      "index": 4,
+      "offset": 4294967296,
+      "bytes": 388106176,
+      "name": "AfriLearn-E4-Q4_K_M.gguf.part05",
+      "sha256": "d5240bf0bab88c02aafa589a76bac24d2c8e1c060fd7fabbf3de3866fc2f519a",
+      "assetId": 890609761,
+      "url": "https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-e4-982914e103bf/AfriLearn-E4-Q4_K_M.gguf.part05"
+    }
+  ]
+}

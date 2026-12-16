@@ -1,5 +1,5 @@
 import './offline-manifest.js';
-import { inspectPhoneFiles } from './model-files.js';
+import { inspect } from './e4/storage.js';
 
 const manifest = globalThis.AfriOffline;
 const appBase = new URL('./', import.meta.url);
@@ -12,8 +12,8 @@ export async function inspectOfflineShell(cacheStorage = globalThis.caches, base
   } catch { return false; }
 }
 export async function inspectOfflinePackage(cacheStorage = globalThis.caches) {
-  const model = await inspectPhoneFiles(cacheStorage);
-  return { ...model, offlineReady: await inspectOfflineShell(cacheStorage) };
+  const model = await inspect();
+  return { downloaded:model.verified,available:model.available,savedBytes:model.bytes,offlineReady:await inspectOfflineShell(cacheStorage) };
 }
 
 // The engine and app must be saved as well as the weights. Do not infer this
