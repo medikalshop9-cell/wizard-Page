@@ -42,3 +42,12 @@ test('automatic iPhone loading uses CPU and explicit GPU errors stay visible', a
   assert.equal(result.device, 'wasm'); assert.equal(adapterCalls, 0);
   await assert.rejects(loadChatModel({ chosen: { ...chosen, device: 'webgpu' }, env: {}, hardware: {}, system: 'Test', report() {}, pipeline: async () => generator() }), /WebGPU is unavailable/);
 });
+
+test('starting a saved model forbids downloading missing model files', async () => {
+  const env = {};
+  await loadChatModel({ chosen, env, hardware: {}, system: 'Test', report() {}, cachedOnly: true, pipeline: async (task, id, options) => {
+    assert.equal(options.local_files_only, true);
+    assert.equal(env.allowLocalModels, true, 'Transformers v3 rejects cached-only loading when local models are disabled');
+    return generator();
+  } });
+});

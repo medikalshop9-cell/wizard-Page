@@ -1,5 +1,5 @@
 // Experimental local browser inference. No chat API or cloud generation.
-let generator=null, loading=false, generating=false, phoneModel=false;
+let generator=null, loading=false, generating=false, phoneModel=false, TextStreamer=null;
 import './model-options.js';
 import './quiz-core.js';
 import { loadChatModel } from './model-loader.js';
@@ -9,11 +9,15 @@ self.onmessage=async ({data:m})=>{
   if(m.type==='load'&&!loading&&!generator){loading=true;try{
     const chosen=globalThis.AfriModelOptions.resolve('custom',m.model?.id,m.model?.revision,m.model?.dtype,m.model?.device);
     phoneModel=globalThis.AfriModelOptions.isPhoneModel(chosen);
-    const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
-    const loaded=await loadChatModel({chosen,pipeline,env,hardware:navigator,system:SYSTEM,report:info=>post('progress',info)});
+    // Use the smaller WASM runtime for phones; keep the desktop GPU runtime separate.
+    const runtime=phoneModel
+      ?await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1')
+      :await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
+    const {pipeline,env}=runtime; TextStreamer=runtime.TextStreamer;
+    const loaded=await loadChatModel({chosen,pipeline,env,hardware:navigator,system:SYSTEM,cachedOnly:m.cachedOnly===true,report:info=>post('progress',info)});
     generator=loaded.generator;
     post('ready',{device:loaded.device==='webgpu'?'GPU':'CPU',dtype:chosen.dtype,usedFallback:loaded.usedFallback});
-  }catch(e){console.warn('AI load failed',e);generator=null;const detail=String(e?.message||'');const text=/memory|allocat|out of bounds|buffer.*size/i.test(detail)?'Not enough memory to start this AI. Saved files are kept. Close other apps and try Small, Q4, CPU.':/WebGPU|CPU mode|tokenizer/.test(detail)?detail+' Saved files are kept.':'AI could not finish starting. Saved files are kept. Try Small, Q4 and CPU, and check your connection and storage.';post('error',{text});}finally{loading=false;}return;}
+  }catch(e){console.warn('AI load failed',e);generator=null;const detail=String(e?.message||'');const text=/memory|allocat|out of bounds|buffer.*size/i.test(detail)?'AI files are saved, but this browser ran out of memory starting them. Close other apps and tap Start AI again.':/local_files_only|allowRemoteModels/.test(detail)?'Some saved AI files are missing. Tap Download AI to finish setup.':'AI files are saved, but AI could not start in this browser. Tap Start AI to retry. If it keeps failing, update Safari or try another device.';post('error',{text});}finally{loading=false;}return;}
   if(m.type==='quiz'&&generator&&!generating){generating=true;try{
     if(!globalThis.AfriQuiz.subjects.includes(m.subject))throw Error('Unknown subject');
     const seen=Array.isArray(m.seen)?m.seen.slice(0,5):[];
@@ -26,7 +30,8 @@ self.onmessage=async ({data:m})=>{
     const h=Array.isArray(m.history)?m.history.slice(phoneModel?-3:-7):[];
     if(!h.length||h.at(-1).role!=='user'||h.some(x=>!['user','assistant'].includes(x.role)||typeof x.content!=='string'))throw Error('Invalid conversation');
     const messages=[{role:'system',content:SYSTEM},...h.map(x=>({role:x.role,content:x.content.slice(0,phoneModel?600:1400)}))];
-    const result=await generator(messages,{max_new_tokens:phoneModel?96:320,do_sample:false});
+    const streamer=TextStreamer?new TextStreamer(generator.tokenizer,{skip_prompt:true,skip_special_tokens:true,callback_function:text=>post('token',{text})}):undefined;
+    const result=await generator(messages,{max_new_tokens:phoneModel?64:320,do_sample:false,streamer});
     const generated=result?.[0]?.generated_text;
     const text=Array.isArray(generated)&&generated.at(-1)?.role==='assistant'?generated.at(-1).content:null;
     if(typeof text!=='string'||!text.trim())throw Error('Empty or invalid model response');

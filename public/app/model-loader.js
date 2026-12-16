@@ -1,8 +1,11 @@
 // Downloading a file is only one step; run one token before enabling chat.
-export async function loadChatModel({ chosen, pipeline, env, hardware, report, system }) {
-  env.allowLocalModels = false;
+export async function loadChatModel({ chosen, pipeline, env, hardware, report, system, cachedOnly = false }) {
+  // Transformers v3 requires local models enabled for local_files_only, even
+  // when those files come from its browser cache rather than a local directory.
+  env.allowLocalModels = cachedOnly;
   env.useBrowserCache = true;
   if (env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads = 1;
+  if (env.backends?.onnx?.wasm) env.backends.onnx.wasm.proxy = false;
   const cpuCompatible = !['fp16', 'q4f16'].includes(chosen.dtype);
   const ios = /iPad|iPhone|iPod/.test(hardware.userAgent || '') || (hardware.platform === 'MacIntel' && hardware.maxTouchPoints > 1);
   let device = 'wasm';
@@ -29,6 +32,7 @@ export async function loadChatModel({ chosen, pipeline, env, hardware, report, s
       report({ phase: 'initializing', device: target, text: 'Starting AI on ' + (target === 'webgpu' ? 'GPU' : 'CPU') + '…' });
       generator = await pipeline('text-generation', chosen.id, {
         revision: chosen.revision, dtype: chosen.dtype, device: target,
+        local_files_only: cachedOnly,
         trust_remote_code: false, progress_callback: progress,
       });
       if (typeof generator.tokenizer?.apply_chat_template !== 'function') throw new Error('This model has no supported chat tokenizer.');

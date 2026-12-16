@@ -1,125 +1,255 @@
-(() => {
-'use strict';
-const $ = id => document.getElementById(id);
-let worker = null, ready = false, busy = false, loading = false, history = [], pending = null, activeModel = null, quizPending = null;
-let loadTimer = null, lastLoadActivity = 0, autoRestore = false;
-const preferenceKey = 'afrilearn-ai-preference-v1';
-const iosDevice = globalThis.AfriModelOptions.isIOS(typeof navigator === 'undefined' ? {} : navigator);
-function phoneDefaults() {
-  $('model-choice').value = 'phone'; $('model-dtype').value = 'q8'; $('engine').value = 'wasm';
-  $('custom-model-fields').hidden = true;
-}
-function preference() {
-  return { selection: $('model-choice').value, id: $('model-id').value, revision: $('model-revision').value, dtype: $('model-dtype').value, device: $('engine').value };
-}
-function remember(phase) {
-  try { window.localStorage?.setItem(preferenceKey, JSON.stringify({ ...preference(), phase, resume: phase === 'ready' })); } catch {}
-}
-function stopLoadTimer() { if (loadTimer !== null) clearInterval(loadTimer); loadTimer = null; }
-let threads=[],current=null;
-function recent(){const list=$('recents');list.replaceChildren();for(const t of [...threads].reverse()){const b=document.createElement('button');b.type='button';b.textContent=t.messages.find(m=>m.role==='user')?.content.slice(0,55)||'New chat';b.title=b.textContent;b.setAttribute('aria-current',String(t===current));b.disabled=busy;b.onclick=()=>{if(busy)return;current=t;history=t.messages;draw();window.AfriView('chat');};list.append(b);}}
-function draw(){for(const el of $('messages').querySelectorAll('.message'))el.remove();$('welcome').hidden=history.length>0;for(const m of history)add(m.role,m.content);recent();}
-function newChat(){current=null;history=[];pending=null;draw();$('prompt').value='';resizePrompt();}
-function resizePrompt(){const p=$('prompt');p.style.height='auto';p.style.height=Math.min(p.scrollHeight,120)+'px';}
-$('prompt').addEventListener('input',resizePrompt);$('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(!$('send').disabled)$('chat-form').requestSubmit();}});
-const status = text => { $('ai-status').textContent = text; $('chat-status').textContent = text; };
-function controls(){ $('send').disabled = !ready || busy; $('enable-ai').disabled = busy || ready || !$('model-choice').value; for(const id of ['engine','model-choice','model-id','model-revision','model-dtype'])$(id).disabled=busy||ready||($('model-choice').value==='phone'&&['engine','model-dtype'].includes(id)); $('switch-model').hidden=!ready; $('switch-model').disabled=busy; $('stop').hidden = !busy; $('cancel-ai').hidden = !loading; $('clear-chat').disabled = busy; $('open-ai').hidden=ready; recent();document.dispatchEvent(new Event('afri-ai-state')); }
-function add(role,text){ $('welcome').hidden=true; const el=document.createElement('div');el.className='message '+role;if(role==='assistant')globalThis.AfriFormat.render(el,text);else el.textContent=text;$('messages').append(el);$('messages').scrollTop=$('messages').scrollHeight;return el; }
-function fail(text){ stopLoadTimer(); loading=false; remember('stopped'); if(quizPending){const job=quizPending;quizPending=null;job.reject(Error(text));} activeModel=null; if(worker)worker.terminate(); worker=null;ready=false;busy=false;if(pending){history.pop();pending=null;if(!history.length){threads=threads.filter(t=>t!==current);current=null;history=[];}draw();} $('ai-setup').hidden=false;status(text);controls(); }
-function showSize(){ $('size-hint').textContent=globalThis.AfriModelOptions.sizeHint($('model-choice').value,$('model-dtype').value); }
-$('model-choice').onchange=()=>{ if($('model-choice').value==='phone')phoneDefaults(); $('custom-model-fields').hidden=$('model-choice').value!=='custom'; showSize(); controls(); };
-$('model-dtype').onchange=showSize;
-$('switch-model').onclick=()=>{if(busy)return;fail('Choose another AI size. Existing downloads may remain cached.');};
-async function enableAI(restoring = false) {
-  if (busy || ready) return;
-  let model;
-  try { model = globalThis.AfriModelOptions.resolve($('model-choice').value, $('model-id').value, $('model-revision').value, $('model-dtype').value, $('engine').value); }
-  catch (error) { status(error.message); return; }
-  busy = loading = true;
-  remember('loading');
-  controls();
-  status(restoring ? 'Restoring saved AI. Cached files will be reused…' : 'Checking saved files and preparing AI…');
-  lastLoadActivity = Date.now();
-  stopLoadTimer();
-  loadTimer = setInterval(() => {
-    const idle = Date.now() - lastLoadActivity;
-    if (idle > 180000) fail('AI did not finish starting. Saved files are kept. Try Small, Q4 and CPU.');
-    else if (idle > 30000) status('Still starting AI. Keep this page open, or cancel and try CPU. Saved files are kept.');
-  }, 15000);
-  try {
-    const activeWorker = worker = new Worker('./chat-worker.js', { type: 'module' });
-    activeWorker.onerror = event => {
-      if (worker !== activeWorker) return;
-      event.preventDefault?.();
-      fail('AI could not start. Saved files are kept. Try CPU mode or another browser.');
-    };
-    activeWorker.onmessageerror = () => {
-      if (worker === activeWorker) fail('The AI connection stopped. Saved files are kept. Enable AI to retry.');
-    };
-    activeWorker.onmessage = event => {
-      if (worker !== activeWorker) return;
-      const message = event.data;
-      lastLoadActivity = Date.now();
-      if (message.type === 'progress') status(message.text);
-      else if (message.type === 'ready') {
-        stopLoadTimer();
-        ready = true; busy = loading = false;
-        if (message.usedFallback) $('engine').value = 'wasm';
-        remember('ready');
-        $('ai-setup').hidden = true;
-        activeModel = globalThis.AfriModelOptions.sizeLabel($('model-choice').value) + ' ready · ' + (message.device || 'CPU');
-        status(activeModel);
-        controls();
-        if (!$('view-settings').hidden) { window.AfriView('chat'); $('prompt').focus(); }
-      } else if (message.type === 'answer') {
-        if (!pending) return;
-        history.push({ role: 'assistant', content: message.text });
-        add('assistant', message.text);
-        pending = null; busy = false;
-        status(activeModel || 'AI ready'); controls();
-      } else if (message.type === 'quiz-result' || message.type === 'quiz-error') {
-        if (!quizPending) return;
-        const job = quizPending; quizPending = null; busy = false;
-        status(activeModel || 'AI ready'); controls();
-        if (message.type === 'quiz-result') job.resolve(message.row);
-        else job.reject(Error(message.text));
-      } else if (message.type === 'error') fail(message.text);
-    };
-    activeWorker.postMessage({ type: 'load', model });
-  } catch { fail('AI could not start. Saved files are kept. Try another browser or device.'); }
-}
-$('enable-ai').onclick = () => enableAI();
-$('cancel-ai').onclick = () => fail('Loading cancelled. Saved files are kept. Enable AI to continue.');
-document.addEventListener('afri-session-enter', () => {
-  if (autoRestore && !ready && !busy) { autoRestore = false; void enableAI(true); }
-});
-$('chat-form').onsubmit=e=>{e.preventDefault();if(!ready||busy)return;const q=$('prompt').value.trim();if(!q)return;if(/(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?:\+?\d[\s().-]*){9,}|\b(?:password|private key|credit card number)\b)/i.test(q)){status('Please remove private information before sending.');return;}if(!current){current={messages:history};threads.push(current);if(threads.length>30)threads.shift();}add('user',q);$('prompt').value='';resizePrompt();history.push({role:'user',content:q});pending=q;busy=true;controls();status('Thinking…');worker.postMessage({type:'ask',history:history.slice(-7)});};
-$('stop').onclick=()=>fail('Stopped. Enable AI to continue.');
-$('clear-chat').onclick=()=>{if(busy)return;newChat();window.AfriView('chat');$('prompt').focus();};document.addEventListener('afri-session-reset',()=>{threads=[];newChat();});
-globalThis.AfriAI={available:()=>ready&&!busy, busy:()=>busy, question:(subject,seen)=>new Promise((resolve,reject)=>{if(!ready||busy){reject(Error('AI unavailable'));return;}quizPending={resolve,reject};busy=true;controls();status('Preparing practice…');worker.postMessage({type:'quiz',subject,seen});})};
-try {
-  const saved = JSON.parse(window.localStorage?.getItem(preferenceKey) || 'null');
-  if (saved) {
-    globalThis.AfriModelOptions.resolve(saved.selection, saved.id, saved.revision, saved.dtype, saved.device);
-    $('model-choice').value = saved.selection;
-    $('model-id').value = saved.id || '';
-    $('model-revision').value = saved.revision || 'main';
-    $('model-dtype').value = saved.dtype;
-    $('engine').value = saved.device;
-    $('custom-model-fields').hidden = saved.selection !== 'custom';
-    showSize();
-    if (iosDevice && saved.selection !== 'phone') {
-      phoneDefaults(); showSize(); remember('stopped');
-      status('The larger AI can exceed iPhone memory. Phone AI is selected instead. Choose Enable AI once; an interrupted load will not restart automatically.');
-    } else {
-      autoRestore = saved.resume === true && saved.phase !== 'loading';
-      if (saved.phase === 'loading') status('The last AI startup was interrupted. It will not retry automatically. Saved files are kept; choose Enable AI to retry.');
-      else if (autoRestore) status('Your saved AI will reopen when you continue.');
-    }
-  } else if (iosDevice) {
-    phoneDefaults(); showSize(); status('Phone AI is selected for iPhone/iPad. Choose Enable AI to start.');
+import './model-options.js';
+import { inspectPhoneFiles, PHONE_BYTES } from './model-files.js';
+
+export function setupChat({ window, document, navigator = {}, Worker = window.Worker,
+  inspectFiles = () => inspectPhoneFiles(window.caches),
+  now = () => Date.now(),
+  timers = { setInterval: (fn, ms) => window.setInterval(fn, ms), clearInterval: id => window.clearInterval(id) } }) {
+  const $ = id => document.getElementById(id), options = globalThis.AfriModelOptions;
+  const mobile = options.isIOS(navigator) || /Android|Mobile/i.test(navigator.userAgent || '') || Boolean(window.matchMedia?.('(max-width:760px)')?.matches);
+  const preferenceKey = 'afrilearn-ai-preference-v1';
+  let saved = null;
+  try { saved = JSON.parse(window.localStorage?.getItem(preferenceKey) || 'null'); } catch {}
+  let phase = 'checking', detail = '', downloaded = false, storageAvailable = true, percent = 0, savedBytes = 0;
+  let worker = null, downloader = null, runId = 0, ready = false, generating = false;
+  let timer = null, activity = 0, queued = null, pending = null, partial = null, partialText = '';
+  let history = [], threads = [], current = null, entered = false;
+  const phone = () => $('model-choice').value === 'phone';
+  const setupBusy = () => ['checking','downloading','starting'].includes(phase);
+  const size = Math.ceil(PHONE_BYTES / 1000000);
+  function phoneDefaults() { $('model-choice').value = 'phone'; $('model-dtype').value = 'q8'; $('engine').value = 'wasm'; $('custom-model-fields').hidden = true; }
+  function remember(next) {
+    try { window.localStorage?.setItem(preferenceKey, JSON.stringify({
+      selection: $('model-choice').value, id: $('model-id').value, revision: $('model-revision').value,
+      dtype: $('model-dtype').value, device: $('engine').value, phase: next, resume: next === 'ready',
+    })); } catch {}
   }
-} catch {}
-if (iosDevice) for (const option of $('model-choice').querySelectorAll('option')) if (['small','medium'].includes(option.value)) option.disabled = true;
-controls();
-})();
+  function stopTimer() { if (timer !== null) timers.clearInterval(timer); timer = null; }
+  function recent() {
+    $('recents').replaceChildren();
+    for (const thread of [...threads].reverse()) {
+      const button = document.createElement('button'); button.type = 'button';
+      button.textContent = thread.messages.find(message => message.role === 'user')?.content.slice(0, 55) || 'New chat';
+      button.disabled = generating || setupBusy(); button.setAttribute('aria-current', String(thread === current));
+      button.onclick = () => { if (generating || setupBusy()) return; current = thread; history = thread.messages; draw(); window.AfriView('chat'); };
+      $('recents').append(button);
+    }
+  }
+  function render() {
+    const titles = { checking: 'Checking this device…', idle: !phone() ? 'AI setup' : downloaded ? 'Downloaded — ready to start' : savedBytes ? 'Download incomplete' : 'AI not downloaded', downloading: 'Downloading AI · ' + percent + '%', starting: phone() ? 'Downloaded — starting AI' : 'Starting selected AI', ready: 'Ready to chat', error: downloaded ? 'Downloaded — AI is not running' : 'Setup needs attention' };
+    $('ai-state-card').dataset.state = phase;
+    $('ai-state-label').textContent = titles[phase];
+    $('ai-storage-status').textContent = !phone() ? 'Files are managed by the selected model.' : !storageAvailable ? 'Website storage is unavailable.' : downloaded ? 'Downloaded on this device.' : savedBytes ? 'Partly downloaded · ' + Math.floor(savedBytes / 1000000) + ' of ' + size + ' MB saved.' : 'Not downloaded · about ' + size + ' MB.';
+    $('ai-status').textContent = detail;
+    $('ai-download-progress').hidden = phase !== 'downloading';
+    $('ai-download-progress').value = percent;
+    $('ai-setup').hidden = ready;
+    $('desktop-ai-options').hidden = mobile;
+    $('ai-setup-help').textContent = phone() ? 'One download, about ' + size + ' MB. Keep this page open until Ready to chat.' : 'The selected model will load using its existing browser cache.';
+    $('enable-ai').disabled = setupBusy();
+    $('enable-ai').textContent = phone() ? !storageAvailable ? 'Check device storage' : downloaded ? 'Start AI' : savedBytes ? 'Finish download' : 'Download AI · ' + size + ' MB' : 'Start selected AI';
+    $('cancel-ai').hidden = !['downloading','starting'].includes(phase);
+    $('switch-model').hidden = mobile || !ready;
+    $('ai-open-chat').hidden = !ready;
+    for (const id of ['model-choice','model-id','model-revision','model-dtype','engine']) $(id).disabled = generating || setupBusy() || ready || (phone() && ['model-dtype','engine'].includes(id));
+    $('open-ai').hidden = ready;
+    $('open-ai').textContent = setupBusy() ? 'View AI setup' : downloaded ? 'Start AI' : 'Download AI';
+    // Send opens setup or starts saved AI when needed; it never silently blocks.
+    $('send').disabled = generating;
+    $('send').textContent = ready ? '↑' : 'Set up AI';
+    $('send').classList.toggle('needs-setup', !ready);
+    $('send').title = generating ? 'AI is answering' : ready ? 'Send message' : 'Open AI setup';
+    $('stop').hidden = !generating;
+    $('clear-chat').disabled = generating || setupBusy();
+    const chatState = generating ? (partialText ? 'AI is answering…' : 'Thinking…') : ready ? 'AI ready · You can send a message.' : phase === 'downloading' ? 'Downloading AI · ' + percent + '%' : phase === 'starting' ? 'AI is downloaded. Starting it now…' : downloaded ? 'AI is downloaded. Tap Send or Start AI to begin.' : 'Download AI to start chatting.';
+    $('chat-status').textContent = chatState + (queued && !ready ? ' Your message is kept until AI is ready.' : '') + (phase === 'error' ? ' ' + detail : '');
+    recent(); document.dispatchEvent(new Event('afri-ai-state'));
+  }
+  function setPhase(next, message) { phase = next; detail = message; render(); }
+  function format(element, text) { element.replaceChildren(); if (window.AfriFormat) window.AfriFormat.render(element, text); else element.textContent = text; }
+  function add(role, text) {
+    $('welcome').hidden = true;
+    const element = document.createElement('div'); element.className = 'message ' + role;
+    if (role === 'assistant') format(element, text); else element.textContent = text;
+    $('messages').append(element); $('messages').scrollTop = $('messages').scrollHeight; return element;
+  }
+  function draw() { for (const element of $('messages').querySelectorAll('.message')) element.remove(); $('welcome').hidden = history.length > 0; for (const message of history) add(message.role, message.content); recent(); }
+  function resizePrompt() { $('prompt').style.height = 'auto'; $('prompt').style.height = Math.min($('prompt').scrollHeight, 120) + 'px'; }
+  function newChat() { current = null; history = []; pending = queued = partial = null; partialText = ''; $('prompt').value = ''; resizePrompt(); draw(); }
+  async function checkFiles(id = runId) {
+    if (!phone()) return;
+    const result = await inspectFiles();
+    if (id !== runId || !phone()) return result;
+    downloaded = result.downloaded; storageAvailable = result.available; savedBytes = result.savedBytes || 0; render(); return result;
+  }
+  function restoreDraft() {
+    if (partial) partial.remove(); partial = null; partialText = '';
+    if (pending) { if (!$('prompt').value) $('prompt').value = pending; if (history.at(-1)?.role === 'user') history.pop(); pending = null; draw(); }
+  }
+  function fail(message) {
+    ++runId; stopTimer();
+    downloader?.terminate(); downloader = null; worker?.terminate(); worker = null;
+    ready = generating = false; restoreDraft(); remember('stopped');
+    if (quizJob) { quizJob.reject(Error(message)); quizJob = null; }
+    setPhase('error', message);
+    void checkFiles();
+  }
+  function startTimer(kind) {
+    stopTimer(); activity = now();
+    timer = timers.setInterval(() => {
+      if (now() - activity > (kind === 'download' ? 120000 : 90000)) fail(kind === 'download' ? 'The download stopped receiving data. Tap the download button to continue. Completed files are kept.' : kind === 'reply'
+        ? 'AI did not answer in time. Your message is kept. Tap Send to try again.'
+        : 'AI is downloaded but could not finish starting. Tap Start AI to retry without downloading it again.');
+    }, 10000);
+  }
+  let quizJob = null;
+  function startRuntime() {
+    if (generating || ['downloading','starting'].includes(phase)) return;
+    if (phone() && !downloaded) { setPhase('idle', 'Download AI first. Your message will stay here.'); return; }
+    let model;
+    try { model = options.resolve($('model-choice').value, $('model-id').value, $('model-revision').value, $('model-dtype').value, $('engine').value); }
+    catch (error) { fail(error.message); return; }
+    const id = ++runId;
+    ready = false; remember('starting'); setPhase('starting', 'Opening saved AI files. This is startup, not another model download.');
+    startTimer('startup');
+    try {
+      const active = worker = new Worker('./chat-worker.js', { type: 'module' });
+      active.onerror = event => { if (worker === active) { event.preventDefault?.(); fail('The AI could not start. Saved files are kept. Tap Start AI to retry.'); } };
+      active.onmessageerror = () => { if (worker === active) fail('AI stopped responding. Saved files are kept. Tap Start AI to retry.'); };
+      active.onmessage = event => {
+        if (worker !== active || id !== runId) return;
+        activity = now(); const message = event.data;
+        if (message.type === 'progress') {
+          detail = phone() ? message.phase === 'warming' ? 'Checking that AI can answer before opening chat…' : 'Starting AI from the files saved on this device…' : message.text; render();
+        } else if (message.type === 'ready') {
+          stopTimer(); ready = true; if (message.usedFallback) $('engine').value = 'wasm';
+          remember('ready'); setPhase('ready', 'AI is running. You can chat now.');
+          if (!$('view-settings').hidden) window.AfriView('chat');
+          const question = queued; queued = null;
+          if (question && $('prompt').value.trim() === question) sendQuestion(question);
+          else $('prompt').focus();
+        } else if (message.type === 'token' && pending) {
+          partialText += message.text;
+          if (!partial) partial = add('assistant', '');
+          format(partial, partialText); $('messages').scrollTop = $('messages').scrollHeight; render();
+        } else if (message.type === 'answer' && pending) {
+          stopTimer(); history.push({ role: 'assistant', content: message.text });
+          if (partial) format(partial, message.text); else add('assistant', message.text);
+          partial = pending = null; partialText = ''; generating = false; render();
+        } else if (['quiz-result','quiz-error'].includes(message.type) && quizJob) {
+          stopTimer(); const job = quizJob; quizJob = null; generating = false; render();
+          if (message.type === 'quiz-result') job.resolve(message.row); else job.reject(Error(message.text));
+        } else if (message.type === 'error') fail(message.text);
+      };
+      active.postMessage({ type: 'load', model, cachedOnly: phone() });
+    } catch { fail('This browser could not start AI. Use a current Safari or Chrome version and try again.'); }
+  }
+  function startDownload() {
+    const id = ++runId; percent = 0; remember('downloading');
+    setPhase('downloading', 'Saving AI to this device. Keep this page open.');
+    startTimer('download');
+    try {
+      const active = downloader = new Worker('./download-worker.js', { type: 'module' });
+      active.onerror = event => { if (downloader === active) { event.preventDefault?.(); fail('Download interrupted. Tap Download AI to continue. Completed files are kept.'); } };
+      active.onmessage = event => {
+        if (downloader !== active || id !== runId) return;
+        activity = now(); const message = event.data;
+        if (message.type === 'download-progress') {
+          percent = message.percent; savedBytes = message.savedBytes ?? savedBytes;
+          setPhase('downloading', Math.min(size, Math.floor(message.downloadedBytes / 1000000)) + ' of ' + size + ' MB received. Keep this page open while files are saved.');
+        } else if (message.type === 'downloaded') {
+          stopTimer(); active.terminate(); downloader = null;
+          void (async () => {
+            await checkFiles(id); if (id !== runId) return;
+            if (!downloaded) { fail('The files could not be saved. Check available website storage and try again.'); return; }
+            remember('downloaded'); phase = 'idle'; startRuntime();
+          })();
+        } else if (message.type === 'download-error') fail(message.text);
+      };
+      active.postMessage({ type: 'download-phone' });
+    } catch { fail('Downloads are unavailable in this browser. Open AfriLearn in a normal Safari tab.'); }
+  }
+  async function beginSetup() {
+    if (generating || ['downloading','starting'].includes(phase)) { window.AfriView('settings'); return; }
+    if (phone()) {
+      setPhase('checking', 'Checking whether AI is already saved…');
+      await checkFiles();
+      if (!storageAvailable) { setPhase('error', 'Cannot access website storage. Open a normal Safari tab or allow website storage, then try again.'); return; }
+      if (!downloaded) { startDownload(); return; }
+    }
+    phase = 'idle'; startRuntime();
+  }
+  function sendQuestion(question) {
+    if (!ready || generating || !worker) return;
+    if (!current) { current = { messages: history }; threads.push(current); if (threads.length > 30) threads.shift(); }
+    add('user', question); history.push({ role: 'user', content: question }); pending = question;
+    $('prompt').value = ''; resizePrompt(); generating = true; partialText = ''; partial = null;
+    startTimer('reply'); render();
+    try { worker.postMessage({ type: 'ask', history: history.slice(-7) }); } catch { fail('The AI connection stopped. Your message is kept. Tap Send to retry.'); }
+  }
+  $('chat-form').onsubmit = async event => {
+    event.preventDefault(); if (generating) return;
+    const question = $('prompt').value.trim(); if (!question) return;
+    if (/(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?:\+?\d[\s().-]*){9,}|\b(?:password|private key|credit card number)\b)/i.test(question)) { $('chat-status').textContent = 'Please remove private information before sending.'; return; }
+    if (ready) { sendQuestion(question); return; }
+    queued = question; window.AfriView('settings'); render();
+    await initialized;
+    if (phone() && downloaded && !setupBusy()) startRuntime();
+    else $('enable-ai').focus();
+  };
+  $('prompt').addEventListener('input', resizePrompt);
+  $('prompt').addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) { event.preventDefault(); if (!generating) $('chat-form').requestSubmit(); } });
+  $('enable-ai').onclick = beginSetup;
+  $('open-ai').onclick = () => { window.AfriView('settings'); $('enable-ai').focus(); };
+  $('ai-open-chat').onclick = () => { window.AfriView('chat'); $('prompt').focus(); };
+  $('cancel-ai').onclick = () => { queued = null; fail('Setup cancelled. Completed download files are kept. Tap the setup button to continue.'); };
+  $('stop').onclick = () => { queued = null; fail('AI stopped. Your message is kept. Tap Send to start again.'); };
+  $('clear-chat').onclick = () => { if (!generating && !setupBusy()) { newChat(); window.AfriView('chat'); $('prompt').focus(); } };
+  document.addEventListener('afri-session-reset', () => { threads = []; newChat(); });
+  $('model-choice').onchange = () => {
+    if (phone()) phoneDefaults();
+    $('custom-model-fields').hidden = $('model-choice').value !== 'custom';
+    $('size-hint').textContent = options.sizeHint($('model-choice').value, $('model-dtype').value);
+    void resetSelection();
+  };
+  $('model-dtype').onchange = () => { $('size-hint').textContent = options.sizeHint($('model-choice').value, $('model-dtype').value); };
+  async function resetSelection() {
+    ++runId; downloaded = false; ready = false; remember('stopped');
+    if (phone()) { setPhase('checking', 'Checking saved files…'); await checkFiles(); }
+    setPhase('idle', downloaded ? 'The download is already saved. Tap Start AI.' : 'Tap the button below to set up AI.');
+  }
+  $('switch-model').onclick = () => { queued = null; fail('Choose another model. Saved files are kept.'); $('desktop-ai-options').open = true; };
+  window.AfriAI = {
+    available: () => ready && !generating, busy: () => generating || setupBusy(),
+    question: (subject, seen) => new Promise((resolve, reject) => {
+      if (!ready || generating || !worker) { reject(Error('AI unavailable')); return; }
+      quizJob = { resolve, reject }; generating = true; startTimer('reply'); render();
+      worker.postMessage({ type: 'quiz', subject, seen });
+    }),
+  };
+  phoneDefaults();
+  if (!mobile && saved) {
+    try {
+      options.resolve(saved.selection, saved.id, saved.revision, saved.dtype, saved.device);
+      $('model-choice').value = saved.selection; $('model-id').value = saved.id || '';
+      $('model-revision').value = saved.revision || 'main'; $('model-dtype').value = saved.dtype; $('engine').value = saved.device;
+      if (phone()) phoneDefaults();
+    } catch {}
+  }
+  const interrupted = ['loading','starting','downloading'].includes(saved?.phase);
+  $('desktop-ai-options').hidden = mobile;
+  $('size-hint').textContent = options.sizeHint($('model-choice').value, $('model-dtype').value);
+  render();
+  const initialized = (async () => {
+    if (phone()) await checkFiles();
+    setPhase(storageAvailable ? 'idle' : 'error', !storageAvailable ? 'Website storage is unavailable. Use a normal Safari tab and try again.' : interrupted ? 'The last setup was interrupted. Completed files are kept; tap the button below to continue.' : downloaded ? 'Your AI download is saved. Tap Start AI to begin.' : 'Tap Download AI once. The app will save the files and start AI automatically.');
+  })();
+  document.addEventListener('afri-session-enter', () => {
+    if (entered) return; entered = true;
+    void initialized.then(() => {
+      if (saved?.phase === 'ready' && saved.resume && !interrupted && (phone() ? downloaded && saved.selection === 'phone' : true) && phase === 'idle') startRuntime();
+    });
+  });
+  return { initialized };
+}
+if (typeof window !== 'undefined' && typeof document !== 'undefined') setupChat({ window, document, navigator: globalThis.navigator });
