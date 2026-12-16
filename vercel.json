@@ -11,6 +11,10 @@
   },
   "rewrites": [
     {
+      "source": "/e4-download-probe",
+      "destination": "https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-downloads-2026-12-16/AfriLearn-Android.apk"
+    },
+    {
       "source": "/blog",
       "destination": "/blog.html"
     },
