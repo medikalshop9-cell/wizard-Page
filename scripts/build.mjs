@@ -18,7 +18,9 @@ for (const page of htmlFiles) {
 }
 for (const resource of resources) {
   if (redirectSources.has(resource)) continue;
-  const filename = resource.startsWith('/assets/') || resource.startsWith('/downloads/')
+  const filename = resource === '/app/'
+    ? path.join(root, 'public', 'app', 'index.html')
+    : resource.startsWith('/assets/') || resource.startsWith('/downloads/') || resource.startsWith('/app/')
     ? path.join(root, 'public', resource.slice(1))
     : path.join(root, resource.slice(1));
   try {

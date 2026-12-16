@@ -8,13 +8,20 @@
     "api/live.js": { "maxDuration": 60 }
   },
   "rewrites": [
-    { "source": "/blog", "destination": "/blog.html" }
+    { "source": "/blog", "destination": "/blog.html" },
+    { "source": "/app/", "destination": "/app/index.html" }
   ],
   "redirects": [
     { "source": "/discussion", "destination": "/blog.html", "permanent": true },
     { "source": "/discussion.html", "destination": "/blog.html", "permanent": true },
-    { "source": "/downloads/AfriLearn-Research-0.3.0-x64-setup.exe", "destination": "https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-downloads-2026-12-06/AfriLearn-Research-0.3.0-x64-setup.exe", "permanent": false },
-    { "source": "/downloads/AfriLearn-Android.apk", "destination": "https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-downloads-2026-12-06/AfriLearn-Android.apk", "permanent": false },
-    { "source": "/downloads/AfriLearn_Complete_Setup.exe", "destination": "https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-downloads-2026-12-06/AfriLearn-Research-0.3.0-x64-setup.exe", "permanent": false }
+    { "source": "/app", "destination": "/app/", "permanent": true },
+    { "source": "/downloads/AfriLearn-Lite-0.5.0-x64-setup.exe", "destination": "https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-downloads-2026-12-16/AfriLearn-Lite-0.5.0-x64-setup.exe", "permanent": false },
+    { "source": "/downloads/AfriLearn-Research-0.3.0-x64-setup.exe", "destination": "https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-downloads-2026-12-16/AfriLearn-Lite-0.5.0-x64-setup.exe", "permanent": false },
+    { "source": "/downloads/AfriLearn-Android.apk", "destination": "https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-downloads-2026-12-16/AfriLearn-Android.apk", "permanent": false },
+    { "source": "/downloads/AfriLearn_Complete_Setup.exe", "destination": "https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-downloads-2026-12-16/AfriLearn-Lite-0.5.0-x64-setup.exe", "permanent": false }
+  ],
+  "headers": [
+    { "source": "/app/sw.js", "headers": [ { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" } ] },
+    { "source": "/app/manifest.webmanifest", "headers": [ { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" } ] }
   ]
 }

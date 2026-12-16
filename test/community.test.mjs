@@ -191,14 +191,31 @@ test('publishing, comments, persistence, live notifications, and private configu
       assert.equal(redirect.headers.get('location'), '/blog.html');
     }
     for (const [filename, asset] of [
-      ['AfriLearn-Research-0.3.0-x64-setup.exe', 'AfriLearn-Research-0.3.0-x64-setup.exe'],
+      ['AfriLearn-Lite-0.5.0-x64-setup.exe', 'AfriLearn-Lite-0.5.0-x64-setup.exe'],
+      ['AfriLearn-Research-0.3.0-x64-setup.exe', 'AfriLearn-Lite-0.5.0-x64-setup.exe'],
       ['AfriLearn-Android.apk', 'AfriLearn-Android.apk'],
-      ['AfriLearn_Complete_Setup.exe', 'AfriLearn-Research-0.3.0-x64-setup.exe'],
+      ['AfriLearn_Complete_Setup.exe', 'AfriLearn-Lite-0.5.0-x64-setup.exe'],
     ]) {
       const download = await fetch(`${server.base}/downloads/${filename}`, { redirect: 'manual' });
       assert.equal(download.status, 307);
-      assert.equal(download.headers.get('location'), `https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-downloads-2026-12-06/${asset}`);
+      assert.equal(download.headers.get('location'), `https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-downloads-2026-12-16/${asset}`);
     }
+    const appRedirect = await fetch(server.base + '/app', { redirect: 'manual' });
+    assert.equal(appRedirect.status, 308);
+    assert.equal(appRedirect.headers.get('location'), '/app/');
+    const appPage = await fetch(server.base + '/app/');
+    assert.equal(appPage.status, 200);
+    assert.equal(await appPage.text(), await readFile(path.join(root, 'public/app/index.html'), 'utf8'));
+    for (const filename of await readdir(path.join(root, 'public/app'))) {
+      const resource = await fetch(`${server.base}/app/${filename}`);
+      assert.equal(resource.status, 200, `Web app file must be served: ${filename}`);
+      assert.deepEqual(Buffer.from(await resource.arrayBuffer()), await readFile(path.join(root, 'public/app', filename)));
+      if (filename.endsWith('.js')) assert.match(resource.headers.get('content-type'), /javascript/);
+      if (filename.endsWith('.webmanifest')) assert.match(resource.headers.get('content-type'), /application\/manifest\+json/);
+    }
+    const manifest = await (await fetch(server.base + '/app/manifest.webmanifest')).json();
+    assert.equal(new URL(manifest.scope, server.base + '/app/').pathname, '/app/');
+    assert.equal(new URL(manifest.start_url, server.base + '/app/').pathname, '/app/');
     for (const route of ['/', '/blog.html']) {
       const html = await (await fetch(server.base + route)).text();
       assert.equal((html.match(/>Blog &amp; Discussion<\/a>/g) || []).length, 2);

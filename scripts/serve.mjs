@@ -29,10 +29,11 @@ const valueOf = flag => args.includes(flag) ? args[args.indexOf(flag) + 1] : und
 const buildDirectory = valueOf('--dir');
 const root = buildDirectory ? path.resolve(projectRoot, buildDirectory) : projectRoot;
 const assetRoot = buildDirectory ? path.join(root, 'assets') : path.join(root, 'public', 'assets');
+const appRoot = buildDirectory ? path.join(root, 'app') : path.join(root, 'public', 'app');
 const vercelConfig = JSON.parse(await readFile(path.join(projectRoot, 'vercel.json'), 'utf8'));
 const redirects = new Map((vercelConfig.redirects || []).map(rule => [rule.source, rule]));
 const port = Number(valueOf('--port') ?? process.env.PORT ?? 5173);
-const mimeTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+const mimeTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 const entryFiles = new Set(['/index.html', '/blog.html', '/discussion.html', '/styles.css', '/app.js', '/comments.js']);
 const pageRoutes = new Map([['/blog', 'blog.html']]);
 const apiRoutes = new Map([['/api/blogs', blogsHandler], ['/api/discussions', discussionsHandler], ['/api/live', liveHandler], ['/api/health', healthHandler]]);
@@ -58,6 +59,13 @@ const server = http.createServer(async (request, response) => {
     if (pathname === '/') filename = path.join(root, 'index.html');
     else if (pageRoutes.has(pathname)) filename = path.join(root, pageRoutes.get(pathname));
     else if (entryFiles.has(pathname)) filename = path.join(root, pathname.slice(1));
+    else if (pathname.startsWith('/app/')) {
+      filename = path.resolve(appRoot, pathname.slice('/app/'.length) || 'index.html');
+      if (!filename.startsWith(`${appRoot}${path.sep}`)) {
+        response.writeHead(403).end();
+        return;
+      }
+    }
     else if (pathname.startsWith('/assets/')) {
       filename = path.resolve(assetRoot, pathname.slice('/assets/'.length));
       if (!filename.startsWith(`${assetRoot}${path.sep}`)) {

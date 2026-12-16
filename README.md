@@ -20,7 +20,7 @@ The blog publishing form's **Admin key** is the value of `BLOG_ADMIN_KEY` in you
 
 The existing Blog page now includes the general discussion form and feed. A single **Blog & Discussion** navigation item opens it. Individual articles keep their own linked comment threads. The old `/discussion` and `/discussion.html` addresses redirect to `/blog.html` for compatibility.
 
-The homepage **Voices** cards load the same comment data as the Blog discussion, including comments posted on individual articles. Both views receive the same live notifications. Firebase Admin runs only on the server. No Firebase SDK configuration, service-account credential, or publishing secret is included in the browser bundle.
+The homepage **Voices** cards load the same comment data as the Blog discussion, including comments posted on individual articles. Both views receive the same live notifications. Firebase Admin, its service-account credential, and the publishing secret remain on the server. The separate `/app/` pilot retains its supplied public Firebase client configuration for account sign-in; it does not use the Admin credential.
 
 The initial migration reuses Joyce, Mrs Adeolu, Gloria and Lola's existing homepage content. It creates one Blog article, **Voices from educators**, and links those four comments to it, so the existing content is counted by the backend. It does not import the old generated comment-preview dataset. A migration marker prevents duplicates and prevents deliberately deleted content from being recreated on future runs.
 
@@ -101,13 +101,17 @@ The new `public/assets/download.jpg` and `public/assets/Education for All.jpg` p
 
 The hero uses `use this.mp4`. The learning, offline, and closing backgrounds retain `2 page.mp4`, `3 page.mp4`, and `5713471e5626bb14eac90dda032be856.mp4`, with supporting videos at 50% opacity. Reduced motion and independent background-video controls remain available.
 
-The download section offers the supplied **AfriLearn Research 0.3.0 Windows x64 installer** (30.4 MB) and **AfriLearn Android APK** (325.6 MB). The installers are hosted as public [GitHub release assets](https://github.com/medikalshop9-cell/wizard-Page/releases/tag/afrilearn-downloads-2026-12-06), keeping large binaries outside the website repository and Vercel build.
+The download section offers the supplied **AfriLearn Lite 0.5.0 Windows x64 installer** (1.13 GB), **AfriLearn Android APK** (325.6 MB), and **iPhone / iPad web app**. The installers are hosted as public [GitHub release assets](https://github.com/medikalshop9-cell/wizard-Page/releases/tag/afrilearn-downloads-2026-12-16), keeping large binaries outside the website repository and Vercel build.
 
-- `/downloads/AfriLearn-Research-0.3.0-x64-setup.exe` redirects to the new Windows installer.
+- `/downloads/AfriLearn-Lite-0.5.0-x64-setup.exe` redirects to the new Windows installer.
 - `/downloads/AfriLearn-Android.apk` redirects to the Android package.
-- The old `/downloads/AfriLearn_Complete_Setup.exe` address also redirects to the new Windows installer.
+- The old `/downloads/AfriLearn-Research-0.3.0-x64-setup.exe` and `/downloads/AfriLearn_Complete_Setup.exe` addresses also redirect to the new Windows installer.
 
 The local preview uses the same download redirects as Vercel. The original files in Downloads are retained; installers are never executed by the website build. This update does not publish the separate, previously discussed full offline model archive.
+
+The complete contents of the supplied `AFRILEARN_FIREBASE_PILOT/web` folder are preserved in `public/app/`, including all 19 files and their relative paths. The build copies them to `dist/app/`, and the HTTPS deployment serves them at `/app/`. The `/app` address redirects to `/app/` so relative assets, the manifest, and the service worker resolve within that directory. The service worker has its default `/app/` scope and cannot control the marketing homepage.
+
+On iPhone or iPad, open `/app/` in Safari and use **Share → Add to Home Screen**. The supplied application's features, account settings, and notices are preserved. Physical iPhone installation and model execution require device testing; publishing these files does not establish device compatibility.
 
 ## Build and verification
 
