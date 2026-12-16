@@ -16,3 +16,10 @@ credentials/
 Thumbs.db
 *.log
 *.gguf
+training/private/
+training/runs/
+training/checkpoints/
+*.safetensors
+*.bin
+__pycache__/
+*.py[cod]

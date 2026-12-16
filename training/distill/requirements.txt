@@ -1,0 +1,9 @@
+# Use the CUDA-enabled torch already supplied by the GPU notebook runtime.
+transformers==4.57.6
+peft==0.18.1
+accelerate==1.12.0
+safetensors==0.7.0
+sentencepiece==0.2.1
+protobuf==4.25.8
+numpy>=1.26,<3
+requests>=2.32,<3

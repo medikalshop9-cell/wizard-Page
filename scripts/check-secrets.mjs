@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const textTypes = /\.(?:html|css|js|mjs|json|txt|md|yaml|yml|toml)$/i;
+const textTypes = /\.(?:html|css|js|mjs|json|txt|md|yaml|yml|toml|py|ipynb)$/i;
 const privateName = /(?:^|\/)(?:\.env(?:\.[^/]*)?|[^/]+\.env(?:\.[^/]*)?|[^/]*firebase-adminsdk[^/]*\.json|[^/]*service[_-]?account[^/]*\.json|[^/]*\.(?:pem|key))$/i;
 const privateContent = /-----BEGIN [A-Z ]*PRIVATE KEY-----|"type"\s*:\s*"service_account"/;
 

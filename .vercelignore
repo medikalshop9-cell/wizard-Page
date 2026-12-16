@@ -10,3 +10,4 @@ credentials/
 data/
 .git/
 **/*.gguf
+training/

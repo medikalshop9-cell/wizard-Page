@@ -1,0 +1,38 @@
+{
+  "run_name": "AfriLearn-Student-1.5B-E4-v1",
+  "teacher": {
+    "file": "AfriLearn-E4-Q4_K_M.gguf",
+    "bytes": 4683073472,
+    "sha256": "982914e103bf0d6969378253c18785744db27c1392e3e725f4c9740fc1963d11",
+    "adapter_sha256": "3c8ab4defc4a7846b7ebd09885755dfea2e00529a21537e07f664b11fff074c1",
+    "adapter_config_sha256": "e81bb7882b8ee68b5a1a3562ccde8ff63bffe852a0fa8e38c8b25647b27610ef",
+    "release": "https://github.com/medikalshop9-cell/wizard-Page/releases/download/afrilearn-e4-982914e103bf/",
+    "part_bytes": 1073741824
+  },
+  "student": {
+    "base": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "rank": 16,
+    "alpha": 32,
+    "learning_rate": 0.0001,
+    "epochs": 3,
+    "batch_size": 1,
+    "accumulation": 8,
+    "max_length": 768,
+    "seed": 42
+  },
+  "engine": {
+    "llama_cpp_commit": "1511ce3bc3f087376c8526b4ad07100bfabb277f",
+    "server_sha256": "bccd075957bfb1fddee40e7d781cf0c358032002fc12b4eb039dcd871c27374b",
+    "context": 4096,
+    "max_tokens": 384,
+    "port": 58269
+  },
+  "gate": {
+    "max_assessment_correct_drop": 0,
+    "max_false_credit_increase": 0,
+    "max_chat_proxy_drop": 0.0,
+    "max_student_gguf_bytes": 1500000000,
+    "physical_iphone_required_for_production": true
+  }
+}

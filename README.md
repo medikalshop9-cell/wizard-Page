@@ -8,6 +8,10 @@ This repository contains the dark informational website, a combined Blog & Discu
 
 The main [`/app/`](public/app/README.md) now runs the original 4.68 GB AfriLearn E4 GGUF using a locally bundled Safari compatibility engine. Its setup button downloads E4 automatically, verifies the original hash, and starts local inference. The model is hosted as release assets outside Git and the Vercel build. The separate [`experiments/e4/`](experiments/e4/README.md) page retains the original validation harness at `/e4-test/`. See the [recorded compatibility-engine results](reports/e4-validation-2026-12-16.md). Physical iPhone memory compatibility remains unverified.
 
+## Distillation job
+
+[`training/distill/`](training/distill/README.md) prepares a separate 1.5B student using the exact E4 GGUF as its teacher. The GPU notebook, integrity checks, assistant-only training, held-out evaluation and GGUF export are implemented. **GPU training has not started; no trained student or student iPhone result exists yet.** Private recovered inputs and the adapter safety copy stay outside Git and the website build. E4 remains the main app's model while a candidate is trained and compared.
+
 ## Run locally
 
 Requires Node.js 20 or later.
