@@ -88,6 +88,9 @@ const server = http.createServer(async (request, response) => {
       'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',
     };
+    for (const rule of vercelConfig.headers || []) {
+      if (rule.source === pathname) for (const header of rule.headers) headers[header.key] = header.value;
+    }
     let start = 0;
     let end = info.size - 1;
     let status = 200;

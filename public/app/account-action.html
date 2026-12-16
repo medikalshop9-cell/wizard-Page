@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex, noarchive" />
+    <meta name="theme-color" content="#20583b" />
+    <title>Account confirmation — AfriLearn</title>
+    <link rel="icon" href="/assets/logo-mark.png" />
+    <link rel="stylesheet" href="account-action.css" />
+    <script src="config.js"></script>
+    <script type="module" src="account-action.js"></script>
+  </head>
+  <body>
+    <main class="card">
+      <a class="brand" href="/app/"><img src="/assets/logo-mark.png" alt="" width="48" height="48" />AfriLearn</a>
+      <h1 id="action-heading">Checking your link…</h1>
+      <p id="action-status" role="status" aria-live="polite" tabindex="-1">Please keep this page open.</p>
+      <form id="link-form" method="post" novalidate hidden>
+        <label for="email-link">Verification or password reset link</label>
+        <input id="email-link" type="url" autocomplete="off" spellcheck="false" required placeholder="Paste the full link from your email" />
+        <button id="open-link" type="submit">Open email link</button>
+      </form>
+      <form id="reset-form" method="post" novalidate hidden>
+        <label for="new-password">New password</label>
+        <input id="new-password" type="password" autocomplete="new-password" minlength="12" required aria-describedby="password-note" />
+        <p id="password-note" class="note">Use at least 12 characters.</p>
+        <label for="confirm-password">Confirm new password</label>
+        <input id="confirm-password" type="password" autocomplete="new-password" minlength="12" required />
+        <button id="save-password" type="submit">Save new password</button>
+      </form>
+      <a class="return-link" href="/app/">Return to AfriLearn and sign in →</a>
+      <noscript><p>Enable JavaScript to confirm your email or reset your password.</p></noscript>
+    </main>
+  </body>
+</html>

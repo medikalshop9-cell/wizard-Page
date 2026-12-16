@@ -214,6 +214,10 @@ test('publishing, comments, persistence, live notifications, and private configu
       if (filename.endsWith('.webmanifest')) assert.match(resource.headers.get('content-type'), /application\/manifest\+json/);
     }
     const manifest = await (await fetch(server.base + '/app/manifest.webmanifest')).json();
+    const emailPage = await fetch(server.base + '/app/account-action.html?mode=verifyEmail&oobCode=test-only-code');
+    assert.equal(emailPage.headers.get('cache-control'), 'no-store');
+    assert.equal(emailPage.headers.get('referrer-policy'), 'no-referrer');
+    assert.match(emailPage.headers.get('content-security-policy'), /frame-ancestors 'none'/);
     assert.equal(new URL(manifest.scope, server.base + '/app/').pathname, '/app/');
     assert.equal(new URL(manifest.start_url, server.base + '/app/').pathname, '/app/');
     for (const route of ['/', '/blog.html']) {

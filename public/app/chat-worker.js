@@ -1,5 +1,5 @@
 // Experimental local browser inference. No chat API or cloud generation.
-let generator=null, loading=false, generating=false;
+let generator=null, loading=false, generating=false, phoneModel=false;
 import './model-options.js';
 import './quiz-core.js';
 import { loadChatModel } from './model-loader.js';
@@ -8,6 +8,7 @@ const post=(type,fields={})=>self.postMessage({type,...fields});
 self.onmessage=async ({data:m})=>{
   if(m.type==='load'&&!loading&&!generator){loading=true;try{
     const chosen=globalThis.AfriModelOptions.resolve('custom',m.model?.id,m.model?.revision,m.model?.dtype,m.model?.device);
+    phoneModel=globalThis.AfriModelOptions.isPhoneModel(chosen);
     const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2');
     const loaded=await loadChatModel({chosen,pipeline,env,hardware:navigator,system:SYSTEM,report:info=>post('progress',info)});
     generator=loaded.generator;
@@ -22,10 +23,10 @@ self.onmessage=async ({data:m})=>{
     if(!row)throw Error('No usable AI question');post('quiz-result',{row});
   }catch{post('quiz-error',{text:'No usable AI question.'});}finally{generating=false;}return;}
   if(m.type==='ask'&&generator&&!generating){generating=true;try{
-    const h=Array.isArray(m.history)?m.history.slice(-7):[];
+    const h=Array.isArray(m.history)?m.history.slice(phoneModel?-3:-7):[];
     if(!h.length||h.at(-1).role!=='user'||h.some(x=>!['user','assistant'].includes(x.role)||typeof x.content!=='string'))throw Error('Invalid conversation');
-    const messages=[{role:'system',content:SYSTEM},...h.map(x=>({role:x.role,content:x.content.slice(0,1400)}))];
-    const result=await generator(messages,{max_new_tokens:320,do_sample:false});
+    const messages=[{role:'system',content:SYSTEM},...h.map(x=>({role:x.role,content:x.content.slice(0,phoneModel?600:1400)}))];
+    const result=await generator(messages,{max_new_tokens:phoneModel?96:320,do_sample:false});
     const generated=result?.[0]?.generated_text;
     const text=Array.isArray(generated)&&generated.at(-1)?.role==='assistant'?generated.at(-1).content:null;
     if(typeof text!=='string'||!text.trim())throw Error('Empty or invalid model response');

@@ -4,7 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const [html, optionsSource, chatSource] = await Promise.all(['index.html', 'model-options.js', 'chat.js'].map(file => readFile(new URL('../public/app/' + file, import.meta.url), 'utf8')));
-function harness(storage) {
+function harness(storage, hardware = {}) {
   class Element {
     constructor() { this.value = ''; this.hidden = false; this.disabled = false; this.children = []; this.style = {}; }
     addEventListener() {} setAttribute() {} querySelectorAll() { return []; }
@@ -22,7 +22,7 @@ function harness(storage) {
   }
   class Event { constructor(type) { this.type = type; } }
   const window = { localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) }, AfriView() {} };
-  const context = vm.createContext({ window, document, Worker, Event, console, Date, setInterval: fn => { const id = timers.size + 1; timers.set(id, fn); return id; }, clearInterval: id => timers.delete(id) });
+  const context = vm.createContext({ window, document, Worker, Event, console, Date, navigator: hardware, setInterval: fn => { const id = timers.size + 1; timers.set(id, fn); return id; }, clearInterval: id => timers.delete(id) });
   vm.runInContext(optionsSource, context); vm.runInContext(chatSource, context);
   return { $, workers, timers, enter: () => document.dispatchEvent(new Event('afri-session-enter')) };
 }
@@ -59,4 +59,31 @@ test('cancelled or stale workers cannot falsely enable chat', async () => {
   assert.equal(app.$('send').disabled, true);
   app.workers[1].onmessage({ data: { type: 'ready', device: 'CPU' } });
   assert.equal(app.$('send').disabled, false);
+});
+
+test('iPhone migrates the old large model to the smaller phone model without auto-downloading', async () => {
+  const app = harness(saved(), { userAgent: 'iPhone' });
+  assert.equal(app.$('model-choice').value, 'phone');
+  assert.equal(app.$('model-dtype').value, 'q8');
+  assert.equal(app.$('engine').value, 'wasm');
+  assert.match(app.$('chat-status').textContent, /exceed iPhone memory/);
+  app.enter(); assert.equal(app.workers.length, 0);
+  await app.$('enable-ai').onclick();
+  assert.equal(app.workers[0].messages[0].model.id, 'onnx-community/SmolLM2-135M-Instruct-ONNX');
+  assert.equal(app.workers[0].messages[0].model.dtype, 'q8');
+  assert.equal(app.workers[0].messages[0].model.device, 'wasm');
+});
+
+test('a browser crash during model loading cannot create an automatic reload/download loop', async () => {
+  const storage = new Map();
+  const first = harness(storage, { userAgent: 'iPhone' });
+  await first.$('enable-ai').onclick();
+  assert.equal(JSON.parse(storage.get(key)).phase, 'loading');
+  assert.equal(JSON.parse(storage.get(key)).resume, false);
+  const interrupted = harness(storage, { userAgent: 'iPhone' }); interrupted.enter();
+  assert.equal(interrupted.workers.length, 0);
+  assert.match(interrupted.$('chat-status').textContent, /will not retry automatically/);
+  first.workers[0].onmessage({ data: { type: 'ready', device: 'CPU' } });
+  const completed = harness(storage, { userAgent: 'iPhone' }); completed.enter();
+  assert.equal(completed.workers.length, 1);
 });

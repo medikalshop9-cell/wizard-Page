@@ -6,7 +6,7 @@ import { setupAccounts } from '../public/app/firebase-pilot.js';
 const html = await readFile(new URL('../public/app/index.html', import.meta.url), 'utf8');
 function harness(overrides = {}) {
   const nodes = new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => [id, {
-    value: '', hidden: false, disabled: false, checked: false, textContent: '',
+    value: '', hidden: false, disabled: false, checked: false, textContent: '', dataset: {},
     focus() { this.focused = true; }, reportValidity() { this.reported = true; },
     checkValidity() { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.value); },
   }]));
@@ -41,7 +41,9 @@ test('successful signup explains verification and returns to sign-in', async () 
   assert.equal(app.calls.filter(call => call.name === 'createUserWithEmailAndPassword').length, 1);
   const sent = app.calls.find(call => call.name === 'sendEmailVerification');
   assert.equal(sent.args[1].url, 'https://afrilearn-sigma.vercel.app/app/');
-  assert.match(app.$('online-status').textContent, /Account created.*verification email/);
+  assert.match(app.$('online-status').textContent, /Account created.*Verification link sent/);
+  assert.equal(app.$('online-status').dataset.state, 'success');
+  assert.equal(app.$('online-status').focused, true);
   assert.equal(app.$('signin').textContent, 'Sign in');
   assert.equal(app.$('auth-recovery').hidden, false);
   assert.equal(app.$('password').value, '');
@@ -78,7 +80,7 @@ test('wrong credentials show a useful message and release the form for retry', a
 
 test('verification can be resent and password recovery does not disclose account existence', async () => {
   const app = harness(); app.fill(); await app.$('resend-verification').onclick();
-  assert.match(app.$('online-status').textContent, /Verification email sent/);
+  assert.match(app.$('online-status').textContent, /Verification link sent/);
   assert.equal(app.calls.filter(call => call.name === 'sendEmailVerification').length, 1);
   const unknown = harness({ sendPasswordResetEmail: async () => { throw { code: 'auth/user-not-found' }; } });
   unknown.$('email').value = 'missing@example.invalid'; await unknown.$('reset-password').onclick();

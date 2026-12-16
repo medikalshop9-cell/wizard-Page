@@ -33,7 +33,15 @@ function errorMessage(error) {
 export function setupAccounts({ window, document, loadSdk = loadFirebaseSdk }) {
   const $ = id => document.getElementById(id);
   const enabled = window.AFRILEARN_ACCOUNTS?.enabled === true;
-  const status = message => { $('online-status').textContent = message; };
+  const status = (message, state = 'info') => {
+    const element = $('online-status');
+    element.textContent = message;
+    element.dataset.state = state;
+    if (state === 'success' || state === 'error') {
+      element.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+      element.focus?.({ preventScroll: true });
+    }
+  };
   const actions = ['signin', 'auth-toggle', 'logout', 'entry-back', 'resend-verification', 'reset-password'];
   let sdkPromise = null, busy = false, mode = 'login';
 
@@ -98,7 +106,7 @@ export function setupAccounts({ window, document, loadSdk = loadFirebaseSdk }) {
     for (const id of actions) $(id).disabled = true;
     status(message);
     try { await action(); }
-    catch (error) { status(errorMessage(error)); }
+    catch (error) { status(errorMessage(error), 'error'); }
     finally {
       busy = false;
       $('password').value = '';
@@ -126,7 +134,7 @@ export function setupAccounts({ window, document, loadSdk = loadFirebaseSdk }) {
           choose('login');
           status(deliveryError
             ? 'Account created, but the verification email could not be sent. Enter your password and use Resend verification. ' + errorMessage(deliveryError)
-            : 'Account created. Open the verification email (check spam too), then return here to sign in.');
+            : 'Account created. Verification link sent. Check your inbox and spam, then verify your email and sign in.', deliveryError ? 'error' : 'success');
           return;
         }
         const { user } = await authApi.signInWithEmailAndPassword(auth, email, password);
@@ -163,7 +171,7 @@ export function setupAccounts({ window, document, loadSdk = loadFirebaseSdk }) {
         if (user.emailVerified) status('Your email is already verified. Enter your password and select Sign in.');
         else {
           await authApi.sendEmailVerification(user, emailOptions());
-          status('Verification email sent. Check your inbox and spam, verify your email, then sign in.');
+          status('Verification link sent. Check your inbox and spam, verify your email, then sign in.', 'success');
         }
       } finally { await authApi.signOut(auth); }
     }, 'Sending verification email…');
@@ -175,7 +183,7 @@ export function setupAccounts({ window, document, loadSdk = loadFirebaseSdk }) {
       const { authApi, auth } = await connect();
       try { await authApi.sendPasswordResetEmail(auth, email, emailOptions()); }
       catch (error) { if (error.code !== 'auth/user-not-found') throw error; }
-      status('If this email has an account, a password reset link has been sent. Check your inbox and spam.');
+      status('If this email has an account, a password reset link has been sent. Check your inbox and spam.', 'success');
     }, 'Requesting password reset…');
   };
   $('logout').onclick = async () => {
