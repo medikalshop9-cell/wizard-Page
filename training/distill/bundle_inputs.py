@@ -19,6 +19,12 @@ def bundle(inputs,output):
     manifest=verify_inputs(inputs,old_config)
     if old_config!=read_json(HERE/'config.json'):
         raise ValueError('Configuration changed. Prepare a new input version for this run.')
+    # Keep archive bytes intact when Kaggle automatically expands the outer ZIP.
+    runtime_name='AFRILEARN_CUDA_RUNTIME_b10485.tar.gz'
+    if runtime_name in manifest['files']:
+        opaque_name=runtime_name+'.payload'
+        (inputs/runtime_name).rename(inputs/opaque_name)
+        manifest['files'][opaque_name]=manifest['files'].pop(runtime_name)
     # Only the reviewed job source can be refreshed. Original data hashes stay
     # unchanged and are rechecked before and after packaging.
     for source in HERE.iterdir():

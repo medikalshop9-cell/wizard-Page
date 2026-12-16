@@ -89,7 +89,10 @@ def extract_runtime(inputs, scratch, config):
     server = destination/'bin/llama-server'
     if not server.exists():
         destination.mkdir(parents=True, exist_ok=True)
-        with tarfile.open(inputs/'AFRILEARN_CUDA_RUNTIME_b10485.tar.gz', 'r:gz') as archive:
+        runtime = inputs/'AFRILEARN_CUDA_RUNTIME_b10485.tar.gz.payload'
+        if not runtime.exists():
+            runtime = inputs/'AFRILEARN_CUDA_RUNTIME_b10485.tar.gz'
+        with tarfile.open(runtime, 'r:gz') as archive:
             for member in archive.getmembers():
                 path = (destination/member.name).resolve()
                 if not path.is_relative_to(destination.resolve()):

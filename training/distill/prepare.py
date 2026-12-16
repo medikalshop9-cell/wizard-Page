@@ -96,7 +96,9 @@ def prepare(downloads, output):
         server = archive.extractfile('bin/llama-server')
         if not server or hashlib.sha256(server.read()).hexdigest() != config['engine']['server_sha256']:
             raise ValueError('Teacher runtime does not match the recorded E4 runtime.')
-    shutil.copyfile(runtime, output/runtime.name)
+    # Kaggle expands nested archives during dataset ingestion. An opaque suffix
+    # preserves the exact compressed bytes so the manifest remains verifiable.
+    shutil.copyfile(runtime, output/(runtime.name+'.payload'))
     code = output/'job'
     code.mkdir()
     for source in HERE.iterdir():
