@@ -118,13 +118,13 @@ def llama_server(server, model, config, output):
     with log_path.open('ab') as log:
         process = subprocess.Popen([str(server), '-m', str(model), '--host', '127.0.0.1',
                                     '--port', str(config['engine']['port']), '-c', str(config['engine']['context']),
-                                    '-ngl', '99', '-t', '4', '--parallel', '1'],
+                                    '-ngl', '99', '-t', '4', '--parallel', '1', '-lv', '5'],
                                    stdout=log, stderr=subprocess.STDOUT, env=env)
         base = 'http://127.0.0.1:'+str(config['engine']['port'])
         try:
             for _ in range(180):
                 if process.poll() is not None:
-                    raise RuntimeError('Pinned GPU runtime failed; inspect '+str(log_path))
+                    raise RuntimeError('Pinned GPU runtime failed: '+log_path.read_text(errors='replace')[-8000:])
                 try:
                     if requests.get(base+'/health', timeout=2).ok:
                         break
@@ -135,7 +135,7 @@ def llama_server(server, model, config, output):
                 raise TimeoutError('GPU model did not become healthy.')
             log.flush()
             if not re.search(r'offloaded\s+[1-9]\d*(?:/\d+)?\s+layers?\s+to\s+GPU',log_path.read_text(errors='replace')):
-                raise RuntimeError('The pinned runtime did not offload model layers to a GPU. Inspect '+str(log_path))
+                raise RuntimeError('GPU offload was not verified: '+log_path.read_text(errors='replace')[-12000:])
             yield base
         finally:
             process.terminate()

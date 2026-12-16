@@ -1,8 +1,8 @@
 # AfriLearn E4 → 1.5B student
 
-Status: **private Kaggle GPU run submitted; setup is in progress**. Input hashes passed on the GPU runner. No trained student weights, student quality result, or physical iPhone result exists yet. The main app remains on the original E4.
+Status: **exact E4 teacher inference is running on Kaggle's T4 GPU**. Input and teacher hashes passed, GPU offload was verified, and assessment responses are being saved. No trained student weights, student quality result, or physical iPhone result exists yet. The main app remains on the original E4.
 
-Run: [AfriLearn E4 distillation, version 3](https://www.kaggle.com/code/medikalshop/afrilearn-e4-to-1p5b?scriptVersionId=383879265) (private). The earlier run stopped before inference because Kaggle automatically expanded the nested runtime archive; the corrected package preserves it with an opaque `.payload` suffix and retains full integrity verification.
+Run: [AfriLearn E4 distillation, version 4](https://www.kaggle.com/code/medikalshop/afrilearn-e4-to-1p5b?scriptVersionId=383880694) (private). Earlier setup runs caught Kaggle expanding the nested runtime archive and the engine suppressing GPU allocation logs at its default verbosity. The corrected package uses an opaque `.payload` suffix, enables detailed engine logs, and retains full integrity and GPU checks.
 
 This is sequence-level knowledge distillation: the exact original E4 GGUF supplies responses, and a smaller student learns those checked responses alongside the original synthetic training targets. The student is a new trained model, not an unchanged pretrained replacement. Original E4 files and adapter archives are opened read-only. A separate local adapter safety copy is made outside the cloud package.
 
